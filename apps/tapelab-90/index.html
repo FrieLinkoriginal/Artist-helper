@@ -106,7 +106,7 @@ body.pixelmode .chip,body.pixelmode .deck{border-radius:2px}
       <button class="pixbtn" onclick="flipTape(true)">PIXEL SIDE ▸</button>
     </div>
 
-    <div class="modezone" id="zone-lecture"><p>La mixtape, la courbe, la durée et l'affiche partagent <b>le même ordre de lecture</b> — touchez un titre dans le ruban, ou réorganisez-le depuis Courbe / Durée.</p><div class="row"><input type="text" id="labelIn" value="Ma mixtape de démo" oninput="setLabel(this.value)"><span style="font-size:13px;opacity:.7">← ce nom s'écrit sur l'étiquette 3D</span></div><div class="spotify-tools"><input type="text" id="spotifyClientId" placeholder="Client ID Spotify"><button class="primary" id="spotifyConnect" onclick="connectSpotify()">Connecter Spotify</button><select id="spotifyPlaylists" aria-label="Choisir une playlist Spotify" disabled><option value="">Connecte-toi pour charger tes playlists</option></select><button id="spotifyImport" onclick="importSpotifyPlaylist()" disabled>Importer</button><button id="spotifyDemo" onclick="restoreDemo()">Mixtape démo</button><span id="spMsg" role="status" aria-live="polite">Connexion Spotify optionnelle.</span></div><p class="spotify-note">Pour lier ton compte : crée une app Spotify Developer, ajoute cette URL exacte dans « Redirect URIs », puis colle son Client ID : <code id="spotifyRedirect"></code>. Aucun mot de passe ni secret n'est demandé. L'écoute directe dans TAPELAB nécessite Spotify Premium et l'autorisation « streaming ». La visualisation audio réactive demande aussi de partager l'audio de cet onglet. BPM/énergie restent des estimations. En mode développement, ajoute ton compte comme utilisateur de test.</p></div>
+    <div class="modezone" id="zone-lecture"><p>La mixtape, la courbe, la durée et l'affiche partagent <b>le même ordre de lecture</b> — touchez un titre dans le ruban, ou réorganisez-le depuis Courbe / Durée.</p><div class="row"><input type="text" id="labelIn" value="Ma mixtape de démo" oninput="setLabel(this.value)"><span style="font-size:13px;opacity:.7">← ce nom s'écrit sur l'étiquette 3D</span></div><div class="spotify-tools"><input type="text" id="spotifyClientId" value="f9d597a7455345bea4396d3fc5ff4398" placeholder="Client ID Spotify"><button class="primary" id="spotifyConnect" onclick="connectSpotify()">Connecter Spotify</button><select id="spotifyPlaylists" aria-label="Choisir une playlist Spotify" disabled><option value="">Connecte-toi pour charger tes playlists</option></select><button id="spotifyImport" onclick="importSpotifyPlaylist()" disabled>Importer</button><button id="spotifyDemo" onclick="restoreDemo()">Mixtape démo</button><span id="spMsg" role="status" aria-live="polite">Client ID Spotify préconfiguré. Connecte ton compte pour continuer.</span></div><div class="spotify-tools"><input type="url" id="spotifyPlaylistUrl" placeholder="Colle le lien Spotify d’une playlist"><button type="button" onclick="importSpotifyUrl()">Charger ce lien</button></div><p class="spotify-note">Le Client ID Spotify est préconfiguré. Dans Spotify Developer Dashboard, ajoute cette URL exacte à l'application correspondante dans « Redirect URIs » : <code id="spotifyRedirect"></code>. Aucun mot de passe ni secret n'est demandé. L'écoute directe dans TAPELAB nécessite Spotify Premium et l'autorisation « streaming ». La visualisation audio réactive demande aussi de partager l'audio de cet onglet. BPM/énergie restent des estimations. En mode développement, ajoute ton compte comme utilisateur de test.</p></div>
 
     <div class="modezone" id="zone-mood"><p>〰 <b>MoodCurve intégré :</b> dessinez l'énergie directement ici — la cassette se réordonne et les puces du ruban bougent en vrai.</p><canvas id="curve" width="1100" height="180"></canvas><div class="row" style="margin-top:9px"><button onclick="preset('sport')">🏃 Sport</button><button onclick="preset('soiree')">🪩 Soirée</button><button onclick="preset('roller')">🎢 Montagnes russes</button><button onclick="preset('chill')">🌙 Chill</button><button class="primary" onclick="applyCurve()">Réorganiser la cassette</button><span id="moodMsg" style="font-size:12px;opacity:.75"></span></div></div>
 
@@ -364,7 +364,7 @@ async function connectSpotify(){
  if(!clientId){$('spMsg').textContent='Colle le Client ID de ton application Spotify Developer.';return}
  if(!window.crypto?.subtle||!window.isSecureContext){$('spMsg').textContent='Spotify exige HTTPS (ou localhost) pour la connexion sécurisée.';return}
  try{localStorage.setItem(SP_CLIENT_KEY,clientId)}catch{}
- if(spotifySession?.access_token&&spotifySession.scope?.split(' ').includes('streaming')){try{await loadSpotifyPlaylists();await initializeSpotifyPlayback();return}catch{spotifySession=null}}
+ if(spotifySession?.access_token&&spotifySession.client_id===clientId&&spotifySession.scope?.split(' ').includes('streaming')){try{await loadSpotifyPlaylists();await initializeSpotifyPlayback();return}catch{spotifySession=null}}
  const verifier=randomUrlSafe(64),state=randomUrlSafe(18);
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
  const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
@@ -461,7 +461,7 @@ async function finishSpotifyCallback(){
  try{
   $('spMsg').textContent='Connexion Spotify en cours…';
   const data=await spotifyTokenRequest({grant_type:'authorization_code',code,redirect_uri:spotifyRedirect(),client_id:$('spotifyClientId').value.trim(),code_verifier:verifier});
-  spotifySessionWrite({...data,expires_at:Date.now()+(data.expires_in||3600)*1000});
+  spotifySessionWrite({...data,client_id:$('spotifyClientId').value.trim(),expires_at:Date.now()+(data.expires_in||3600)*1000});
   await loadSpotifyPlaylists();
   await initializeSpotifyPlayback();
  }catch(e){$('spMsg').textContent=`Spotify : ${e.message}. Vérifie le Client ID et l'URL de redirection.`}
@@ -481,11 +481,15 @@ async function loadSpotifyPlaylists(){
 }
 function spotifyTrackId(track){return track?.id||String(track?.uri||'').match(/spotify:track:([\w]+)/)?.[1]||null}
 function estimateTrack(text){let hash=2166136261;for(const char of text)hash=Math.imul(hash^char.charCodeAt(0),16777619);hash>>>=0;return{bpm:78+(hash%77),e:.22+((hash>>>8)%70)/100,color:['#ff5147','#ffd21f','#57b7ff','#ff8a3d','#9a7bff','#69e58a','#4fd8c8','#ff6fae','#c9a184','#aab7c4','#d18cff','#62d0a9'][hash%12]}}
-async function importSpotifyPlaylist(){
- const id=$('spotifyPlaylists').value,option=$('spotifyPlaylists').selectedOptions[0];
+function parseSpotifyPlaylistId(value){const raw=String(value||'').trim();return raw.match(/(?:spotify:playlist:|open\.spotify\.com\/(?:intl-[a-z]{2}\/)?playlist\/)([A-Za-z0-9]+)/i)?.[1]||(/^[A-Za-z0-9]{16,64}$/.test(raw)?raw:null)}
+function importSpotifyUrl(){const raw=$('spotifyPlaylistUrl').value.trim(),id=parseSpotifyPlaylistId(raw);if(!id){$('spMsg').textContent='Colle un lien de playlist Spotify valide (Partager → Copier le lien).';return}if(!spotifySession?.access_token||!spotifySession.scope?.split(' ').includes('playlist-read-private')){sessionStorage.setItem('tapelab.pendingPlaylist',raw);connectSpotify();return}importSpotifyPlaylist(id,'')}
+async function importSpotifyPlaylist(playlistId=null,playlistName=''){
+ const select=$('spotifyPlaylists'),option=select.selectedOptions[0];
+ const id=playlistId||select.value;
  if(!id){$('spMsg').textContent='Choisis une playlist Spotify.';return}
  $('spMsg').textContent='Import des titres Spotify…';$('spotifyImport').disabled=true;
  try{
+  const resolvedName=playlistName||option?.dataset.name||(await spotifyFetch(`/playlists/${encodeURIComponent(id)}`))?.name||'Playlist Spotify';
   let items=[],offset=0,endpoint=`/playlists/${encodeURIComponent(id)}/items`;
   while(true){
    let page;
@@ -502,7 +506,7 @@ async function importSpotifyPlaylist(){
   }).filter(track=>track.spotifyId);
   if(!imported.length)throw new Error('Cette playlist ne contient aucun titre importable.');
   tracks=imported;fitSet.clear();cur=0;elapsed=0;playing=false;clearInterval(timer);clearInterval(beatTimer);
-  $('labelIn').value=option?.dataset.name||'Playlist Spotify';redrawLabel($('labelIn').value);drawCurve();render();
+  $('labelIn').value=resolvedName;redrawLabel($('labelIn').value);drawCurve();render();
   if(!spotifyWebPlayer||!spotifyDeviceId)openSpotifyPlayer(tracks[0],true);
   $('spMsg').textContent=spotifyWebPlayer&&spotifyDeviceId?`${imported.length} titre(s) importé(s). Appuie sur ▶ pour écouter directement dans TAPELAB.`:`${imported.length} titre(s) importé(s). Utilise le lecteur Spotify affiché; Premium active les commandes directes.`;
  }catch(e){$('spMsg').textContent=`Import impossible : ${e.message}. Vérifie que cette playlist est accessible à ton compte.`}
@@ -524,10 +528,13 @@ function restoreDemo(){
  $('labelIn').value='Ma mixtape de démo';redrawLabel($('labelIn').value);closeSpotifyPlayer();render();$('spMsg').textContent='Mixtape de démonstration restaurée.';
 }
 async function bootSpotify(){
- try{$('spotifyClientId').value=localStorage.getItem(SP_CLIENT_KEY)||''}catch{}
+ $('spotifyClientId').value='f9d597a7455345bea4396d3fc5ff4398';try{localStorage.setItem(SP_CLIENT_KEY,$('spotifyClientId').value)}catch{}
  $('spotifyRedirect').textContent=spotifyRedirect();
  spotifySession=spotifySessionRead();
+ if(spotifySession&&spotifySession.client_id!==$('spotifyClientId').value.trim()){spotifySession=null;try{sessionStorage.removeItem(SP_SESSION_KEY)}catch{}}
  await finishSpotifyCallback();
+ const pendingPlaylist=sessionStorage.getItem('tapelab.pendingPlaylist');
+ if(spotifySession?.access_token&&pendingPlaylist){sessionStorage.removeItem('tapelab.pendingPlaylist');$('spotifyPlaylistUrl').value=pendingPlaylist;importSpotifyUrl()}
  if(spotifySession?.access_token&&!$('spotifyPlaylists').options.length)await loadSpotifyPlaylists();
  if(spotifySession?.access_token){if(spotifySession.scope?.split(' ').includes('streaming'))await initializeSpotifyPlayback();else $('spMsg').textContent='Reconnecte Spotify pour autoriser la lecture directe dans TAPELAB.';}
 }
