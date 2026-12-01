@@ -796,7 +796,7 @@ kbd{font-family:inherit}
 
     <section data-pane="auto">
       <h3>Paroles automatiques</h3>
-      <p class="hint">Le Client ID Spotify public est déjà intégré à Lyriq : personne n'a à coller de token. Chaque personne doit seulement autoriser son propre compte une fois. Lyriq détecte ensuite <b>la chanson en cours</b> et récupère ses <b>paroles synchronisées</b> sur LRCLIB.</p>
+      <p class="hint">Connecte ton compte Spotify puis lance le morceau depuis le lecteur Lyriq : son horloge locale suit la lecture, sans attendre le polling réseau. Les paroles arrivent automatiquement depuis LRCLIB; la précision dépend de leurs horodatages.</p>
 
       <div class="auto-card">
         <div class="spot-head">
@@ -809,7 +809,7 @@ kbd{font-family:inherit}
             <ol class="steps">
               <li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> et sélectionne l'application liée à ce Client ID.</li>
               <li>Dans <b>Redirect URIs</b>, ajoute l'adresse exacte ci-dessous pour Lyriq.</li>
-              <li>Enregistre, puis clique sur <b>Connecter Spotify</b>. Tu devras autoriser l'accès à ton compte une fois.</li>
+              <li>Enregistre, puis clique sur <b>Connecter Spotify</b>. Reconnecte ton compte pour accorder streaming et contrôle du lecteur Lyriq.</li>
             </ol>
             <input type="hidden" id="spotClientIn" value="f9d597a7455345bea4396d3fc5ff4398">
             <div class="row"><button class="btn mini" id="copyRedirect">📋 Copier l'adresse de redirection</button></div>
@@ -824,10 +824,17 @@ kbd{font-family:inherit}
         <button class="btn ghost" id="spotLogout" hidden>Déconnecter</button>
       </div>
       <div class="auto-card" style="margin-top:14px">
+        <h3 style="margin-top:0">Lecteur Lyriq synchronisé</h3>
+        <p class="hint">Le lecteur Spotify intégré à Lyriq donne une horloge locale plus précise que le suivi d’un autre appareil. Il nécessite Spotify Premium et une nouvelle autorisation des accès de lecture.</p>
+        <button class="btn primary" id="sdkEnable" type="button">Activer le lecteur Lyriq</button>
+        <p class="hint" id="sdkStatus" aria-live="polite">Lecteur non activé.</p>
+      </div>
+      <div class="auto-card" style="margin-top:14px">
         <h3 style="margin-top:0">Charger une playlist</h3>
         <p class="hint">Colle un lien Spotify : Lyriq charge ses titres, puis cherche automatiquement les paroles du premier. Les titres qui jouent sur Spotify restent suivis en direct.</p>
         <div class="row"><input type="url" id="autoPlaylistUrl" placeholder="https://open.spotify.com/playlist/…" style="flex:1;min-width:0"><button class="btn" id="autoPlaylistLoad">Charger</button></div>
         <div class="row" style="margin-top:8px"><select id="autoPlaylistTrack" style="flex:1;min-width:0" disabled><option value="">Aucune playlist chargée</option></select><button class="btn" id="autoPlaylistLyrics" disabled>Afficher les paroles</button></div>
+        <button class="btn primary" id="autoPlaylistPlay" type="button" style="width:100%;margin-top:8px" disabled>▶ Lire le titre sélectionné dans Lyriq</button>
         <p class="hint" id="autoPlaylistStatus" aria-live="polite"></p>
       </div>
       <label class="switch" style="margin-top:12px">
@@ -835,7 +842,7 @@ kbd{font-family:inherit}
         <input type="checkbox" id="autoToggle" checked><span class="track"></span>
       </label>
       <label class="switch">
-        <span class="sw-lbl">Suivre la chanson en direct (toutes les 6 s)</span>
+        <span class="sw-lbl">Suivre un autre lecteur Spotify (secours)</span>
         <input type="checkbox" id="followToggle" checked><span class="track"></span>
       </label>
 
@@ -919,7 +926,7 @@ kbd{font-family:inherit}
 
       <div class="sep"></div>
       <h3 style="margin-top:0">Synchro chanson <span class="badge-mini">optionnel</span></h3>
-      <p class="hint">Pour que le texte colle exactement à ta musique : lance la synchro <b>en même temps que Spotify</b>, puis affine avec le décalage. Sans ça, tout reste automatique.</p>
+      <p class="hint">Avec le lecteur Lyriq, l’horloge suit la position Spotify automatiquement. Ajuste le décalage seulement si la source de paroles est elle-même en avance ou en retard; le bouton sert surtout au lecteur externe de secours.</p>
       <div class="row" style="margin:8px 0">
         <button id="startSyncBtn" class="btn">⏱ Lancer la synchro chanson</button>
       </div>
@@ -996,9 +1003,11 @@ kbd{font-family:inherit}
 
     <section data-pane="spotify" hidden>
       <h3>Chanson Spotify</h3>
-      <p class="hint">Copie le lien d'un titre / album / playlist Spotify (Partager → Copier le lien). Le lecteur intégré démarre avec ta session Spotify.</p>
+      <p class="hint">Pour que Lyriq pilote la lecture et suive son horloge locale, active le lecteur synchronisé dans l’onglet paroles; les liens de titres peuvent ensuite être lancés ici (Premium requis). Quand la lecture Lyriq démarre, l’iframe classique est arrêtée pour éviter le double son.</p>
       <label class="fld">Lien Spotify</label>
       <input type="url" id="spotUrl" placeholder="https://open.spotify.com/track/…">
+      <button class="btn primary" id="sdkPlayLink" type="button" style="width:100%;margin-top:8px" disabled>▶ Lire ce titre dans Lyriq</button>
+      <p class="hint">Pour cette lecture, le suivi local est bien plus réactif que l’iframe Spotify classique.</p>
       <label class="switch" style="margin-top:10px">
         <span class="sw-lbl">Afficher le lecteur</span>
         <input type="checkbox" id="spotShow" checked><span class="track"></span>
@@ -2108,10 +2117,19 @@ const SP = {
   lyrTimer: null,
   lastKey: '',
   playlistTracks: [],
-  playlistName: ''
+  playlistName: '',
+  playlistId: '',
+  player: null,
+  deviceId: '',
+  playerReady: false,
+  sdkState: null,
+  playerSyncTimer: null,
+  playerSyncBusy: false,
+  sdkLoadPromise: null,
+  sdkError: ''
 };
 const DEFAULT_SPOTIFY_CLIENT_ID = 'f9d597a7455345bea4396d3fc5ff4398';
-const SPOT_SCOPES = 'user-read-currently-playing user-read-playback-state playlist-read-private playlist-read-collaborative';
+const SPOT_SCOPES = 'user-read-currently-playing user-read-playback-state playlist-read-private playlist-read-collaborative streaming user-modify-playback-state user-read-email user-read-private';
 
 const autoWidget = { timer:null, hideTimer:null };
 
@@ -2147,7 +2165,7 @@ function spotifyAuthUrl(clientId, challenge, state){
   return 'https://accounts.spotify.com/authorize?client_id=' + encodeURIComponent(clientId)
     + '&response_type=code&redirect_uri=' + encodeURIComponent(redirectUri())
     + '&code_challenge_method=S256&code_challenge=' + challenge
-    + '&state=' + state + '&scope=' + encodeURIComponent(SPOT_SCOPES);
+    + '&state=' + state + '&scope=' + encodeURIComponent(SPOT_SCOPES) + '&show_dialog=true';
 }
 
 async function startSpotifyAuth(){
@@ -2258,30 +2276,198 @@ async function refreshSpotifyToken(){
   }
 }
 
-async function spotifyApi(path){
+async function spotifyApi(path, options={}){
   if (!SP.token) return { status: 401 };
   if (Date.now() > SP.expires - 20000){
     const ok = await refreshSpotifyToken();
     if (!ok){ connectUI(false); return { status: 401 }; }
   }
-  let res = await fetch('https://api.spotify.com/v1' + path, {
-    headers: { 'Authorization': 'Bearer ' + SP.token }
+  const method=options.method||'GET';
+  const send=()=>fetch('https://api.spotify.com/v1'+path,{
+    method,
+    headers:{'Authorization':'Bearer '+SP.token,...(options.body?{'Content-Type':'application/json'}:{})},
+    ...(options.body?{body:JSON.stringify(options.body)}:{})
   });
-  if (res.status === 401){
-    const ok = await refreshSpotifyToken();
-    if (ok){
-      res = await fetch('https://api.spotify.com/v1' + path, {
-        headers: { 'Authorization': 'Bearer ' + SP.token }
-      });
-    } else {
-      connectUI(false);
-      return { status: 401 };
-    }
+  let res=await send();
+  if(res.status===401){
+    const ok=await refreshSpotifyToken();
+    if(ok)res=await send();
+    else{connectUI(false);return {status:401};}
   }
-  if (res.status === 204) return { status: 204, json: null };
-  let json = null;
-  try { json = await res.json(); } catch(e){}
-  return { status: res.status, json };
+  if(res.status===204)return {status:204,json:null};
+  let json=null;
+  try{json=await res.json()}catch(e){}
+  return {status:res.status,json};
+}
+
+function setSdkStatus(message,state=''){
+  const el=$('#sdkStatus');
+  if(el){el.textContent=message;el.dataset.state=state;}
+  if(state==='error'&&!SP.playerReady){const button=$('#sdkEnable');if(button)button.disabled=false;}
+}
+function updateLyriqPlayerUI(){
+  const enable=$('#sdkEnable'),play=$('#autoPlaylistPlay');
+  if(enable){
+    enable.textContent=SP.playerReady?'✓ Lecteur Lyriq prêt':'Activer le lecteur Lyriq';
+    enable.disabled=SP.playerReady;
+  }
+  const playLink=$('#sdkPlayLink');
+  const linkedTrackId=spotifyTrackId(S.spot.url);
+  if(playLink){
+    playLink.disabled=!SP.playerReady||!linkedTrackId;
+    const current=SP.sdkState?.track_window?.current_track;
+    playLink.textContent=current?.id===linkedTrackId?(SP.sdkState?.paused?'▶ Reprendre dans Lyriq':'⏸ Mettre en pause'):'▶ Lire ce titre dans Lyriq';
+  }
+  if(play){
+    const index=Number($('#autoPlaylistTrack')?.value);
+    const selected=SP.playlistTracks[index];
+    play.disabled=!SP.playerReady||!selected;
+    const current=SP.sdkState?.track_window?.current_track;
+    play.textContent=current?.id===selected?.id?(SP.sdkState?.paused?'▶ Reprendre dans Lyriq':'⏸ Mettre en pause'):'▶ Lire le titre sélectionné dans Lyriq';
+  }
+}
+function loadSpotifyPlaybackSdk(){
+  if(window.Spotify?.Player)return Promise.resolve(window.Spotify);
+  if(SP.sdkLoadPromise)return SP.sdkLoadPromise;
+  SP.sdkLoadPromise=new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);fn(value)};
+    const timer=setTimeout(()=>finish(reject,new Error('Le SDK Spotify ne répond pas. Vérifie le réseau puis réessaie.')),15000);
+    const previous=window.onSpotifyWebPlaybackSDKReady;
+    window.onSpotifyWebPlaybackSDKReady=()=>{try{previous?.()}catch(e){};finish(resolve,window.Spotify)};
+    let script=document.querySelector('script[data-lyriq-spotify-sdk]');
+    if(!script){script=document.createElement('script');script.src='https://sdk.scdn.co/spotify-player.js';script.async=true;script.dataset.lyriqSpotifySdk='';script.onerror=()=>finish(reject,new Error('Impossible de charger le lecteur Spotify.'));document.head.appendChild(script);}
+  }).catch(error=>{SP.sdkLoadPromise=null;throw error});
+  return SP.sdkLoadPromise;
+}
+async function activateLyriqPlayer(){
+  if(!SP.token){setSdkStatus('Connecte d’abord ton compte Spotify.');startSpotifyAuth();return;}
+  if(SP.playerReady)return;
+  const button=$('#sdkEnable');
+  if(button)button.disabled=true;
+  setSdkStatus('Chargement du lecteur Spotify…');
+  try{
+    await loadSpotifyPlaybackSdk();
+    if(SP.player){
+      const connected=await SP.player.connect();
+      if(!connected)throw new Error('Spotify n’a pas pu reconnecter le lecteur Web.');
+      setSdkStatus('Connexion au lecteur Spotify…');
+      return;
+    }
+    SP.player=new Spotify.Player({
+      name:'Lyriq — lecteur synchronisé',
+      volume:.8,
+      getOAuthToken:callback=>{
+        (async()=>{const refreshed=Date.now()<=SP.expires-20000||await refreshSpotifyToken();callback(refreshed?SP.token||'':'')})().catch(()=>callback(''));
+      }
+    });
+    SP.player.addListener('ready',({device_id})=>{
+      SP.deviceId=device_id;SP.playerReady=true;SP.sdkError='';
+      stopSpotifyPolling();
+      if(SP.track?.source!=='sdk'){SP.track=null;SP.sdkState=null;clock.playing=false;clock.synced=false;renderNow(null)}
+      setSdkStatus('Lecteur prêt. Charge une playlist puis choisis « Lire dans Lyriq ».','ok');
+      updateLyriqPlayerUI();updateAutoPanel();
+      clearInterval(SP.playerSyncTimer);
+      SP.playerSyncTimer=setInterval(readLyriqPlayerState,250);
+      readLyriqPlayerState();
+    });
+    SP.player.addListener('not_ready',({device_id})=>{
+      if(SP.deviceId===device_id){SP.playerReady=false;SP.deviceId='';}
+      setSdkStatus('Lecteur Spotify momentanément indisponible.','error');updateLyriqPlayerUI();updateAutoPanel();
+    });
+    SP.player.addListener('player_state_changed',state=>{if(state)ingestLyriqPlayerState(state);else clearLyriqPlayerTrack();updateLyriqPlayerUI()});
+    SP.player.addListener('initialization_error',({message})=>setSdkStatus('Initialisation impossible : '+message,'error'));
+    SP.player.addListener('authentication_error',({message})=>setSdkStatus('Autorisation manquante. Reconnecte Spotify pour accorder les nouveaux accès. '+message,'error'));
+    SP.player.addListener('account_error',({message})=>setSdkStatus('Le lecteur Web Spotify demande un compte Premium. '+message,'error'));
+    SP.player.addListener('playback_error',({message})=>setSdkStatus('Lecture impossible : '+message,'error'));
+    const connected=await SP.player.connect();
+    if(!connected)throw new Error('Spotify n’a pas pu connecter le lecteur Web.');
+    setSdkStatus('Connexion au lecteur Spotify…');
+  }catch(error){
+    SP.sdkError=error.message;
+    setSdkStatus(error.message,'error');
+    if(button)button.disabled=false;
+  }
+}
+function ingestLyriqPlayerState(state){
+  SP.sdkState=state;
+  const item=state.track_window?.current_track;
+  if(!item)return;
+  const tr={
+    id:item.id,name:item.name,artist:(item.artists||[]).map(a=>a.name).join(', '),
+    duration:(item.duration_ms||0)/1000,art:item.album?.images?.[0]?.url||'',
+    progress:(state.position||0)/1000,playing:!state.paused,fetchedAt:performance.now(),source:'sdk'
+  };
+  const changed=!SP.track||SP.track.id!==tr.id;
+  if(changed){clock.synced=false;clock.playing=false;}
+  SP.track=tr;renderNow(tr);updateLyriqPlayerUI();
+  const trackKey=tr.id||(tr.name+'|'+tr.artist);
+  const lyricsForThisTrack=lyricsMatchTrack()||SP.lastKey===trackKey;
+  if(L.timed&&lyricsForThisTrack){
+    const actual=tr.progress;
+    if(!clock.synced||!clock.playing||!tr.playing||Math.abs(clockNow()-actual)>.14)clockTo(actual);
+    clock.synced=true;clock.playing=tr.playing;
+    const next=Math.max(0,activeTimed(clockNow()-S.offset));
+    if(next!==lineFx.idx){lineFx.idx=next;render(true)}
+  }
+  if(changed&&S.auto.on)loadLyricsFor(tr);
+}
+function clearLyriqPlayerTrack(){
+  if(SP.track?.source!=='sdk')return;
+  SP.track=null;SP.sdkState=null;clock.playing=false;clock.synced=false;renderNow(null);applySpotify();
+}
+async function readLyriqPlayerState(){
+  if(!SP.playerReady||!SP.player||SP.playerSyncBusy)return;
+  SP.playerSyncBusy=true;
+  try{const state=await SP.player.getCurrentState();if(state)ingestLyriqPlayerState(state);else clearLyriqPlayerTrack()}
+  catch(error){console.warn('Lyriq player clock:',error)}
+  finally{SP.playerSyncBusy=false}
+}
+function spotifyTrackId(value){
+  const raw=String(value||'').trim();
+  return raw.match(/(?:spotify:track:|open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/)([A-Za-z0-9]+)/i)?.[1]
+    ||(/^[A-Za-z0-9]{16,64}$/.test(raw)?raw:null);
+}
+function stopSpotifyEmbedForLyriq(){
+  const frame=$('#spotifyFrame');
+  if(frame&&frame.src!=='about:blank')frame.src='about:blank';
+}
+async function playTrackInLyriq(track,playlistOffset=null){
+  if(!SP.playerReady||!SP.deviceId){toast('Active d’abord le lecteur Lyriq.');return;}
+  const current=SP.sdkState?.track_window?.current_track;
+  try{
+    await SP.player.activateElement();
+    stopSpotifyEmbedForLyriq();
+    const samePlaylist=playlistOffset==null||SP.sdkState?.context?.uri==='spotify:playlist:'+SP.playlistId;
+    if(current?.id===track.id&&samePlaylist){await SP.player.togglePlay();return;}
+    setSdkStatus('Démarrage de '+track.name+'…');
+    const body=playlistOffset!=null?{context_uri:'spotify:playlist:'+SP.playlistId,offset:{position:playlistOffset}}:{uris:['spotify:track:'+track.id]};
+    const result=await spotifyApi('/me/player/play?device_id='+encodeURIComponent(SP.deviceId),{method:'PUT',body});
+    if(result.status!==204&&result.status!==200){
+      const message=result.json?.error?.message||`Spotify ${result.status}`;
+      if(result.status===403)setSdkStatus('Spotify a refusé la lecture. Vérifie Premium et reconnecte le compte pour autoriser streaming / contrôle de lecture.', 'error');
+      else setSdkStatus('Lecture refusée : '+message,'error');
+      applySpotify();
+      return;
+    }
+    setSdkStatus(playlistOffset!=null?'Lecture lancée dans Lyriq; les titres suivants de la playlist seront suivis automatiquement.':'Lecture lancée dans Lyriq.','ok');
+  }catch(error){applySpotify();setSdkStatus('Impossible de démarrer la lecture : '+error.message,'error')}
+}
+async function playPlaylistSelection(){
+  const index=Number($('#autoPlaylistTrack')?.value);
+  const track=SP.playlistTracks[index];
+  if(!track){toast('Charge une playlist et sélectionne un titre.');return;}
+  await playTrackInLyriq(track,SP.playlistId?(track.playlistPosition??index):null);
+}
+async function playSpotifyLinkInLyriq(){
+  const id=spotifyTrackId(S.spot.url);
+  if(!id){toast('Colle d’abord un lien vers un titre Spotify précis.');return;}
+  try{
+    const result=await spotifyApi('/tracks/'+encodeURIComponent(id));
+    if(result.status!==200){setSdkStatus('Titre Spotify inaccessible : '+(result.json?.error?.message||result.status),'error');return;}
+    const item=result.json;
+    await playTrackInLyriq({id:item.id,name:item.name,artist:(item.artists||[]).map(a=>a.name).join(', ')});
+  }catch(error){setSdkStatus('Impossible de charger ce titre : '+error.message,'error')}
 }
 
 function spotifyPlaylistId(value){
@@ -2308,28 +2494,31 @@ async function loadSpotifyPlaylist(){
       if(page.status===404&&offset===0){endpoint='/playlists/'+encodeURIComponent(id)+'/tracks';page=await spotifyApi(endpoint+'?limit=50&offset=0')}
       if(page.status!==200)throw new Error(page.json?.error?.message||`Spotify ${page.status}`);
       const entries=page.json?.items||[];
-      for(const entry of entries){
+      for(let entryIndex=0;entryIndex<entries.length;entryIndex++){
+        const entry=entries[entryIndex];
         const item=entry?.item||entry?.track;
         if(!item||item.type==='episode'||item.is_local)continue;
-        tracks.push({id:item.id,name:item.name||'Titre sans nom',artist:(item.artists||[]).map(artist=>artist.name).filter(Boolean).join(', ')||'Artiste inconnu',duration:(item.duration_ms||0)/1000,art:item.album?.images?.[0]?.url||'',progress:0,playing:false,fetchedAt:performance.now()});
+        tracks.push({id:item.id,name:item.name||'Titre sans nom',artist:(item.artists||[]).map(artist=>artist.name).filter(Boolean).join(', ')||'Artiste inconnu',duration:(item.duration_ms||0)/1000,art:item.album?.images?.[0]?.url||'',progress:0,playing:false,fetchedAt:performance.now(),playlistPosition:offset+entryIndex});
       }
       offset+=entries.length;
       if(!page.json?.next||!entries.length)break;
     }
     if(!tracks.length)throw new Error('Aucun titre importable dans cette playlist.');
-    SP.playlistTracks=tracks;SP.playlistName=metadata.json.name||'Playlist Spotify';SP.lastKey='';
+    SP.playlistTracks=tracks;SP.playlistName=metadata.json.name||'Playlist Spotify';SP.playlistId=id;SP.lastKey='';
     select.replaceChildren(...tracks.map((track,index)=>new Option(`${String(index+1).padStart(2,'0')} · ${track.name} — ${track.artist}`,String(index))));
     select.disabled=false;button.disabled=false;
     const currentIndex=SP.track?tracks.findIndex(track=>track.id===SP.track.id):-1;
     select.value=String(currentIndex>=0?currentIndex:0);
     status.textContent=currentIndex>=0?`${SP.playlistName} — ${tracks.length} titres. Le titre en cours est dans la playlist : recherche de ses paroles…`:`${SP.playlistName} — ${tracks.length} titres. Recherche des paroles du premier titre…`;
     await selectPlaylistTrack(true);
+    updateLyriqPlayerUI();
   }catch(error){
     status.textContent=`Playlist non chargée : ${error.message}. Reconnecte Spotify si l’accès est refusé.`;
     if(/403|401/.test(error.message))toast('Reconnecte Spotify pour autoriser l’accès aux playlists.');
-  }finally{button.disabled=SP.playlistTracks.length===0;select.disabled=SP.playlistTracks.length===0}
+  }finally{button.disabled=SP.playlistTracks.length===0;select.disabled=SP.playlistTracks.length===0;updateLyriqPlayerUI()}
 }
 async function selectPlaylistTrack(loadLyrics=true){
+  updateLyriqPlayerUI();
   const index=Number($('#autoPlaylistTrack')?.value);
   const track=SP.playlistTracks[index];
   if(!track)return;
@@ -2340,6 +2529,7 @@ async function selectPlaylistTrack(loadLyrics=true){
 }
 
 function startSpotifyPolling(){
+  if(SP.playerReady)return;
   clearInterval(SP.pollTimer);
   SP.pollErr = 0;
   SP.pollTimer = setInterval(pollSpotify, 3000);
@@ -2351,12 +2541,13 @@ function stopSpotifyPolling(){
 }
 
 async function pollSpotify(){
-  if (!SP.token || !S.auto.follow || SP.pollBusy) return;
+  if (!SP.token || !S.auto.follow || SP.pollBusy || SP.playerReady) return;
   SP.pollBusy = true;
   let status, json;
   try { ({status,json} = await spotifyApi('/me/player/currently-playing')); }
   catch(error){ console.warn('Spotify sync:',error); SP.pollBusy=false; return; }
   SP.pollBusy = false;
+  if(SP.playerReady)return;
   if (status === 401){
     stopSpotifyPolling();
     updateAutoPanel();
@@ -2552,7 +2743,7 @@ function applyLyricsTrack(c, tr){
     const est = syncTo.progress + ((performance.now() - syncTo.fetchedAt) / 1000) * (syncTo.playing ? 1 : 0);
     clock.synced = true;
     clockTo(est);
-    clock.playing = true;
+    clock.playing = syncTo.playing !== false;
     lineFx.idx = Math.max(0, activeTimed(clockNow() - S.offset));
     setPlayingUI();
   }
@@ -2598,7 +2789,7 @@ function updateAutoPanel(){
   if (msg){
     msg.innerHTML = !S.auto.on
       ? 'Mode auto désactivé : active l\'interrupteur ci-dessus.'
-      : S.auto.follow ? 'Dès qu\'une chanson démarre sur Spotify, les paroles se chargent et se synchronisent seules.' : '';
+      : S.auto.follow ? (SP.playerReady ? 'Lecteur Lyriq actif : la progression locale suit le morceau et charge les paroles au changement de titre.' : 'Active le lecteur Lyriq pour suivre la progression sans polling réseau; sinon le lecteur externe reste suivi en secours.') : '';
   }
   if (S.auto.on && SP.token && !SP.pollTimer) startSpotifyPolling();
   if (!S.auto.on && SP.pollTimer) stopSpotifyPolling();
@@ -2639,6 +2830,9 @@ function wireAuto(){
     (navigator.clipboard?.writeText(url) || Promise.reject()).then(() => toast('Adresse copiée ✓'), () => prompt('Adresse de redirection :', url));
   });
   $('#spotConnect')?.addEventListener('click', startSpotifyAuth);
+  $('#sdkEnable')?.addEventListener('click', activateLyriqPlayer);
+  $('#autoPlaylistPlay')?.addEventListener('click', playPlaylistSelection);
+  $('#sdkPlayLink')?.addEventListener('click', playSpotifyLinkInLyriq);
   $('#autoPlaylistLoad')?.addEventListener('click', loadSpotifyPlaylist);
   $('#autoPlaylistUrl')?.addEventListener('keydown', event => { if(event.key==='Enter'){event.preventDefault();loadSpotifyPlaylist()} });
   $('#autoPlaylistTrack')?.addEventListener('change', () => selectPlaylistTrack(false));
@@ -3024,11 +3218,11 @@ function wirePanel(){
   // spotify
   $('#spotUrl').addEventListener('change', e => {
     S.spot.url = e.target.value.trim();
-    applySpotify();
+    applySpotify();updateLyriqPlayerUI();
     if (S.spot.url && !spotifyEmbed(S.spot.url)) toast('Lien Spotify non reconnu — colle un lien de titre, album ou playlist.');
     save();
   });
-  $('#spotUrl').addEventListener('input', e => { S.spot.url = e.target.value.trim(); save(); });
+  $('#spotUrl').addEventListener('input', e => { S.spot.url = e.target.value.trim(); updateLyriqPlayerUI(); save(); });
   $('#spotShow').addEventListener('change', e => { S.spot.show = e.target.checked; applySpotify(); save(); });
   $('#spotSize').addEventListener('input', e => {
     S.spot.size = parseInt(e.target.value,10);
