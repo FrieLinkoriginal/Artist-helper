@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TAPELAB'90 — Cassette 3D PS3</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Space+Grotesk:wght@400;500;700&family=VT323&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;overflow:hidden;background:#050608;color:#eef2f5;font-family:"Space Grotesk",system-ui,sans-serif}
+#wave{position:fixed;inset:0;z-index:0;opacity:.9}
+body::after{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 38%,transparent 35%,rgba(0,0,0,.72) 100%);pointer-events:none;z-index:1}
+.app{position:relative;z-index:2;height:100vh;display:flex;flex-direction:column}
+/* ---- PS3 XMB top bar ---- */
+.xmb{display:flex;align-items:flex-end;gap:34px;padding:18px 42px 0;border-bottom:1px solid rgba(255,255,255,.14);background:linear-gradient(180deg,rgba(255,255,255,.07),transparent)}
+.brand{font-size:13px;letter-spacing:.35em;opacity:.85;padding-bottom:14px}.brand b{font-size:20px;letter-spacing:.08em}
+.xmb nav{display:flex;gap:6px}
+.xmb button{background:none;border:0;color:#cfd8de;font:inherit;cursor:pointer;padding:10px 16px 14px;text-align:center;opacity:.65;border-bottom:2px solid transparent}
+.xmb button span{display:block;font-size:21px;margin-bottom:2px}.xmb button.on{opacity:1;color:#fff;border-bottom-color:#fff;text-shadow:0 0 18px #8ecbff}
+.xmb button small{font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.clock{margin-left:auto;text-align:right;padding-bottom:12px;font-size:13px;opacity:.8}
+/* ---- Scene ---- */
+.stage{flex:1;position:relative;min-height:0}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}#scene:active{cursor:grabbing}
+#scene.pixel{image-rendering:pixelated}
+.hud{position:absolute;left:42px;top:26px;pointer-events:none;text-shadow:0 2px 14px #000}
+.hud .face{font-size:11px;letter-spacing:.35em;color:#9fd8ff}.hud h1{font-size:clamp(26px,4vw,46px);margin:5px 0 2px;font-weight:500;letter-spacing:.01em}
+.hud p{margin:0;opacity:.75}
+.stats{position:absolute;right:42px;top:26px;text-align:right;font-size:12px;line-height:1.9;opacity:.9;text-shadow:0 2px 10px #000}
+.stats b{font-size:19px;color:#fff}
+.hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:11px;letter-spacing:.18em;opacity:.5;white-space:nowrap}
+#posterSheet{position:absolute;right:5vw;top:50%;transform:translateY(-54%) rotate(2deg);width:min(300px,32vw);box-shadow:0 30px 60px #000c;border:1px solid #ffffff33;display:none}
+body[data-mode="poster"] #posterSheet{display:block}
+body[data-mode="poster"] .hud{max-width:40vw}
+/* ---- Track ribbon (integrated, no panels) ---- */
+.ribbon{display:flex;gap:8px;overflow-x:auto;padding:10px 42px 4px;scrollbar-width:none}.ribbon::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;display:flex;gap:9px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#dfe8ee;padding:8px 12px;border-radius:99px;cursor:pointer;font:inherit;font-size:13px;backdrop-filter:blur(8px)}
+.chip i{width:10px;height:10px;border-radius:50%;display:block}.chip.on{background:#eef4f8;color:#0a0d10;border-color:#fff}.chip.fit{box-shadow:inset 0 0 0 2px #ffd21f}
+/* ---- Unified deck strip ---- */
+.deck{margin:8px 42px 22px;background:linear-gradient(180deg,rgba(26,30,34,.88),rgba(8,10,12,.94));border:1px solid rgba(255,255,255,.16);border-radius:18px;backdrop-filter:blur(14px);box-shadow:0 24px 50px #000a,inset 0 1px 0 #ffffff2b;padding:14px 18px}
+.decktop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.transport{display:flex;gap:8px}.transport button{width:52px;height:42px;border-radius:10px;border:1px solid #ffffff2e;background:linear-gradient(#454c52,#171a1d);color:#fff;font-size:16px;cursor:pointer;box-shadow:0 4px 0 #000}.transport button:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.progress{flex:1;min-width:180px}.progress .bar{height:6px;background:#ffffff22;border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#57b7ff,#ff5f45);border-radius:99px}
+.progress div{display:flex;justify-content:space-between;font-size:11px;opacity:.7;margin-top:5px}
+.facebtn{background:#eef4f8;color:#0a0d10;border:0;border-radius:99px;padding:11px 16px;font-weight:700;cursor:pointer}
+.pixbtn{background:#ffd21f;color:#171207;border:0;border-radius:99px;padding:11px 16px;font-weight:700;cursor:pointer;font-family:VT323,monospace;font-size:17px;letter-spacing:.06em}
+.modezone{margin-top:13px;border-top:1px solid rgba(255,255,255,.1);padding-top:13px;display:none}
+body[data-mode="lecture"] #zone-lecture,body[data-mode="mood"] #zone-mood,body[data-mode="time"] #zone-time,body[data-mode="poster"] #zone-poster{display:block}
+.modezone p{margin:0 0 10px;font-size:13px;opacity:.75}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row button{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);color:#fff;padding:9px 13px;border-radius:99px;cursor:pointer;font:inherit;font-size:13px}
+.row button.primary{background:#fff;color:#0a0d10;font-weight:700}.row input[type=range]{flex:1;min-width:160px;accent-color:#57b7ff}
+#curve{width:100%;height:120px;display:block;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:10px;touch-action:none}
+input[type=text]{background:#0006;border:1px solid #ffffff2b;color:#fff;border-radius:8px;padding:9px 11px;min-width:230px}
+body.pixelmode{font-family:VT323,monospace}body.pixelmode .hud h1,body.pixelmode .xmb button small{font-family:VT323,monospace;letter-spacing:.05em}
+body.pixelmode .chip,body.pixelmode .deck{border-radius:2px}
+.fallback{position:absolute;inset:0;display:none;place-items:center}.fallback img{width:min(620px,80vw);border-radius:12px}
+@media(max-width:760px){.xmb{padding:12px 16px 0;gap:12px}.xmb button{padding:8px}.clock,.stats{display:none}.hud{left:16px;top:12px}.deck{margin:6px 12px 12px}.ribbon{padding-left:16px}}
+</style></head>
+<body data-mode="lecture">
+<canvas id="wave"></canvas>
+<div class="app">
+  <header class="xmb">
+    <div class="brand"><b>TAPELAB'90</b><br>PLAYTAPE SYSTEM</div>
+    <nav>
+      <button class="on" data-go="lecture"><span>▶</span><small>Lecture</small></button>
+      <button data-go="mood"><span>〰</span><small>Courbe</small></button>
+      <button data-go="time"><span>◷</span><small>Durée</small></button>
+      <button data-go="poster"><span>▦</span><small>Affiche</small></button>
+    </nav>
+    <div class="clock"><span id="date"></span><br><b id="clock">--:--</b></div>
+  </header>
+
+  <section class="stage" id="stage">
+    <canvas id="scene"></canvas>
+    <div class="fallback" id="fallback"><img src="./cassette-c60.svg" alt="Cassette C-60"></div>
+    <div class="hud"><div class="face" id="faceLab">FACE A — HD GLOSSY</div><h1 id="npTitle">Midnight Drive</h1><p id="npArtist">Neon Coast • 118 BPM • Énergie 82%</p></div>
+    <div class="stats"><div><b id="statTracks">12</b> titres</div><div><b id="statDur">42:17</b> au total</div><div><b id="statEnergy">61%</b> d'énergie moy.</div></div>
+    <img id="posterSheet" alt="Affiche Synesthésie générée depuis la mixtape">
+    <div class="hint">GLISSER POUR TOURNER LA CASSETTE EN 3D • MOLETTE POUR ZOOMER</div>
+  </section>
+
+  <div class="ribbon" id="ribbon"></div>
+
+  <footer class="deck">
+    <div class="decktop">
+      <div class="transport"><button onclick="prevT()">⏮</button><button id="btnPlay" onclick="togglePlay()">▶</button><button onclick="stopT()">■</button><button onclick="seekT(-10)">◀◀</button><button onclick="seekT(10)">▶▶</button><button onclick="nextT()">⏭</button></div>
+      <div class="progress"><div class="bar"><i id="prog"></i></div><div><span id="tCur">00:00</span><span id="tTot">03:34</span></div></div>
+      <button class="facebtn" onclick="flipTape()">⇋ RETOURNER LA CASSETTE</button>
+      <button class="pixbtn" onclick="flipTape(true)">PIXEL SIDE ▸</button>
+    </div>
+
+    <div class="modezone" id="zone-lecture"><p>La mixtape, la courbe, la durée et l'affiche partagent <b>le même ordre de lecture</b> — touchez un titre dans le ruban, ou réorganisez-le depuis Courbe / Durée.</p><div class="row"><input type="text" id="labelIn" value="Ma mixtape de démo" oninput="setLabel(this.value)"><span style="font-size:13px;opacity:.7">← ce nom s'écrit sur l'étiquette 3D</span><button onclick="loadSpotify()">Spotify : coller un token…</button><input type="text" id="token" placeholder="Token Spotify (optionnel)"><span id="spMsg" style="font-size:12px;opacity:.7"></span></div></div>
+
+    <div class="modezone" id="zone-mood"><p>〰 <b>MoodCurve intégré :</b> dessinez l'énergie directement ici — la cassette se réordonne et les puces du ruban bougent en vrai.</p><canvas id="curve" width="1100" height="180"></canvas><div class="row" style="margin-top:9px"><button onclick="preset('sport')">🏃 Sport</button><button onclick="preset('soiree')">🪩 Soirée</button><button onclick="preset('roller')">🎢 Montagnes russes</button><button onclick="preset('chill')">🌙 Chill</button><button class="primary" onclick="applyCurve()">Réorganiser la cassette</button><span id="moodMsg" style="font-size:12px;opacity:.75"></span></div></div>
+
+    <div class="modezone" id="zone-time"><p>◷ <b>TimeFit intégré :</b> choisissez une durée — le knapsack choisit les titres entiers qui la remplissent au plus juste, ils s'allument en jaune dans le ruban et passent en tête de cassette.</p><div class="row"><b style="font-size:22px" id="minsLab">23 min</b><input type="range" id="mins" min="5" max="60" value="23" oninput="minsLab.textContent=this.value+' min'"><button onclick="setMins(12)">🍝 12 min</button><button onclick="setMins(23)">🚌 23 min</button><button onclick="setMins(45)">🏋 45 min</button><button class="primary" onclick="timefit()">Calibrer</button><span id="fitMsg" style="font-size:13px"></span></div></div>
+
+    <div class="modezone" id="zone-poster"><p>▦ <b>Synesthésie intégrée :</b> l'affiche sort à droite de la cassette, avec la palette et l'ordre actuel de la mixtape.</p><div class="row"><button class="primary" onclick="drawPoster(true)">Générer l'affiche</button><button onclick="downloadPoster()">⬇ Télécharger en PNG HD</button><span style="font-size:12px;opacity:.7">Forme pointue si l'énergie est haute, ronde si c'est doux.</span></div></div>
+  </footer>
+</div>
+<canvas id="posterCanvas" width="900" height="1350" style="display:none"></canvas>
+
+<script>
+/* ================= DATA — une seule mixtape pour tout ================= */
+let tracks=[
+{t:"Midnight Drive",a:"Neon Coast",d:214,bpm:118,e:.82,c:"#ff5147"},{t:"Pâtes al dente",a:"Casa Nova",d:187,bpm:96,e:.45,c:"#ffd21f"},
+{t:"Bus de 23 minutes",a:"Ligne 9",d:243,bpm:124,e:.74,c:"#57b7ff"},{t:"Carton plein",a:"Les Déménageurs",d:176,bpm:140,e:.91,c:"#ff8a3d"},
+{t:"Sieste électrique",a:"Velours",d:268,bpm:72,e:.28,c:"#9a7bff"},{t:"Sprint final",a:"Cardio Kids",d:199,bpm:152,e:.97,c:"#69e58a"},
+{t:"Retour au calme",a:"Velours",d:231,bpm:68,e:.22,c:"#4fd8c8"},{t:"Montée en puissance",a:"Neon Coast",d:208,bpm:110,e:.63,c:"#ff6fae"},
+{t:"Acoustique du matin",a:"June & Bois",d:224,bpm:84,e:.35,c:"#c9a184"},{t:"Métal mou",a:"Fer Doux",d:191,bpm:145,e:.88,c:"#aab7c4"},
+{t:"Soirée qui monte",a:"DJ Crayon",d:256,bpm:126,e:.79,c:"#d18cff"},{t:"Dernier métro",a:"Ligne 9",d:202,bpm:102,e:.55,c:"#62d0a9"}];
+let cur=0,playing=false,elapsed=0,timer=null,actx=null,beatTimer=null,fitSet=new Set();
+let curvePts=Array.from({length:60},(_,i)=>.3+.4*Math.abs(Math.sin(i/9)));
+const $=id=>document.getElementById(id),fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+":"+String(Math.round(s%60)).padStart(2,'0');
+
+/* ================= XMB navigation ================= */
+document.querySelectorAll('.xmb button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.xmb button').forEach(x=>x.classList.remove('on'));b.classList.add('on');document.body.dataset.mode=b.dataset.go;if(b.dataset.go==='poster')drawPoster(true);if(b.dataset.go==='mood')drawCurve();});
+setInterval(()=>{let d=new Date();$('clock').textContent=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});$('date').textContent=d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})},1000);
+
+/* ================= PS3 wave background ================= */
+const wv=$('wave'),wc=wv.getContext('2d');function wave(){wv.width=innerWidth;wv.height=innerHeight;let t=performance.now()/1600;let g=wc.createLinearGradient(0,0,0,innerHeight);g.addColorStop(0,'#0a1118');g.addColorStop(.55,'#060809');g.addColorStop(1,'#030304');wc.fillStyle=g;wc.fillRect(0,0,wv.width,wv.height);
+for(let k=0;k<3;k++){wc.beginPath();for(let x=0;x<=wv.width;x+=8){let y=wv.height*.42+Math.sin(x/340+t+k)*46+Math.sin(x/130-t*.7+k*2)*18+k*34;x===0?wc.moveTo(x,y):wc.lineTo(x,y)}wc.strokeStyle=`rgba(${120+k*40},${170+k*20},255,${.16-k*.035})`;wc.lineWidth=26-k*6;wc.shadowColor='#4da3ff';wc.shadowBlur=28;wc.stroke()}
+wc.shadowBlur=0;for(let i=0;i<70;i++){wc.fillStyle=`rgba(255,255,255,${.12+((i*37)%50)/90})`;wc.fillRect((i*613)%wv.width,(i*389)%wv.height,1.6,1.6)}requestAnimationFrame(wave)}wave();
+
+/* ================= THREE.JS — vraie cassette 3D ================= */
+let scene,camera,renderer,tape,reelL,reelR,reelLB,reelRB,tapeMat,pixelSide=false,targetRY=.35,targetRX=-.08,autoFlip=null,labelTex,labelCtx,labelImg,pixelTexReady=false;
+function makeLabelTexture(){labelCtx=document.createElement('canvas');labelCtx.width=1024;labelCtx.height=640;labelTex=new THREE.CanvasTexture(labelCtx);labelImg=new Image();labelImg.onload=()=>redrawLabel();labelImg.src='./cassette-c60.svg';}
+function redrawLabel(name){let g=labelCtx.getContext('2d');if(labelImg.complete&&labelImg.naturalWidth)g.drawImage(labelImg,0,0,1024,640);g.fillStyle='rgba(255,253,244,.92)';g.fillRect(300,34,424,58);g.fillStyle='#263238';g.font='700 40px Caveat, cursive';g.textAlign='center';g.fillText(name||$('labelIn').value||'Ma mixtape',512,76);if(labelTex)labelTex.needsUpdate=true}
+function setLabel(v){redrawLabel(v)}
+function makePixelTexture(cb){let img=new Image();img.onload=()=>{let tiny=document.createElement('canvas');tiny.width=44;tiny.height=28;let tg=tiny.getContext('2d');tg.drawImage(img,0,0,44,28);let big=document.createElement('canvas');big.width=1024;big.height=640;let bg=big.getContext('2d');bg.imageSmoothingEnabled=false;bg.drawImage(tiny,0,0,1024,640);bg.fillStyle='rgba(0,0,0,.18)';bg.fillRect(0,0,1024,70);bg.fillStyle='#ffd21f';bg.font='42px VT323, monospace';bg.textAlign='center';bg.fillText('SIDE B - PIXEL',512,50);cb(new THREE.CanvasTexture(big))};img.src='./cassette-black.svg'}
+function gear(r,color){let grp=new THREE.Group();let cyl=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.09,28),new THREE.MeshPhongMaterial({color,shininess:90}));cyl.rotation.x=Math.PI/2;grp.add(cyl);for(let i=0;i<6;i++){let tooth=new THREE.Mesh(new THREE.BoxGeometry(r*.28,r*.34,.1),new THREE.MeshPhongMaterial({color:0x111111}));let a=i/6*Math.PI*2;tooth.position.set(Math.cos(a)*r*.72,Math.sin(a)*r*.72,0);tooth.rotation.z=a;grp.add(tooth)}let hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.3,r*.3,.12,20),new THREE.MeshPhongMaterial({color:0xf2f2f2}));hub.rotation.x=Math.PI/2;grp.add(hub);return grp}
+function init3D(){
+ if(!window.THREE){$('fallback').style.display='grid';return}
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(0,.4,8.2);
+ renderer=new THREE.WebGLRenderer({canvas:$('scene'),alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ tape=new THREE.Group();scene.add(tape);
+ scene.add(new THREE.AmbientLight(0x8899aa,.75));
+ let key=new THREE.DirectionalLight(0xffffff,1.15);key.position.set(3,5,6);scene.add(key);
+ let rimB=new THREE.DirectionalLight(0x57b7ff,1);rimB.position.set(-5,2,-4);scene.add(rimB);
+ let rimP=new THREE.DirectionalLight(0xff5f8f,.65);rimP.position.set(5,-2,-4);scene.add(rimP);
+ // corps glossy PS3
+ let body=new THREE.Mesh(new THREE.BoxGeometry(4.35,2.75,.42),new THREE.MeshPhongMaterial({color:0x14171a,shininess:110,specular:0x99ccee}));tape.add(body);
+ let gloss=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.8,.3),new THREE.MeshPhongMaterial({color:0xffffff,transparent:true,opacity:.05,shininess:140}));tape.add(gloss);
+ makeLabelTexture();
+ let front=new THREE.Mesh(new THREE.PlaneGeometry(4.18,2.6),new THREE.MeshPhongMaterial({map:labelTex,shininess:70}));front.position.z=.22;tape.add(front);
+ // face B pixelisée (texture Web pixelisée, pas générée)
+ makePixelTexture(tex=>{let back=new THREE.Mesh(new THREE.PlaneGeometry(4.18,2.6),new THREE.MeshBasicMaterial({map:tex}));back.position.z=-.22;back.rotation.y=Math.PI;tape.add(back);pixelTexReady=true});
+ // fenêtre + bobines 3D face A
+ let win=new THREE.Mesh(new THREE.BoxGeometry(2.15,.78,.05),new THREE.MeshPhongMaterial({color:0x05070a,transparent:true,opacity:.55,shininess:120}));win.position.set(0,.08,.24);tape.add(win);
+ reelL=gear(.31,0xe8e8e8);reelL.position.set(-.62,.08,.29);tape.add(reelL);
+ reelR=gear(.31,0xe8e8e8);reelR.position.set(.62,.08,.29);tape.add(reelR);
+ reelLB=gear(.31,0x222222);reelLB.position.set(-.62,.08,-.29);reelLB.rotation.y=Math.PI;tape.add(reelLB);
+ reelRB=gear(.31,0x222222);reelRB.position.set(.62,.08,-.29);reelRB.rotation.y=Math.PI;tape.add(reelRB);
+ let spoolL=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.06,28),new THREE.MeshPhongMaterial({color:0x1a0f08}));spoolL.rotation.x=Math.PI/2;spoolL.position.set(-.62,.08,.25);tape.add(spoolL);
+ let spoolR=spoolL.clone();spoolR.position.x=.62;tape.add(spoolR);tape.userData={spoolL,spoolR};
+ // trapèze bas + vis
+ let bot=new THREE.Mesh(new THREE.BoxGeometry(2.9,.62,.44),new THREE.MeshPhongMaterial({color:0x0c0e10,shininess:90}));bot.position.set(0,-1.28,.0);tape.add(bot);
+ [[-2,-1.2],[2,-1.2],[-2,1.2],[2,1.2]].forEach(p=>{let s=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.48,12),new THREE.MeshPhongMaterial({color:0xb9c4cc,shininess:120}));s.rotation.x=Math.PI/2;s.position.set(p[0],p[1],0);tape.add(s)});
+ // reflets au sol façon PS3
+ let floor=new THREE.Mesh(new THREE.PlaneGeometry(14,5),new THREE.MeshBasicMaterial({color:0x57b7ff,transparent:true,opacity:.05}));floor.rotation.x=-Math.PI/2;floor.position.y=-2.1;scene.add(floor);
+ resize3D();addEventListener('resize',resize3D);animate3D();
+ // drag pour tourner
+ let drag=false,px=0,py=0,stage=$('stage');
+ stage.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY});
+ addEventListener('pointerup',()=>drag=false);
+ stage.addEventListener('pointermove',e=>{if(!drag)return;targetRY+=(e.clientX-px)*.008;targetRX+=(e.clientY-py)*.005;targetRX=Math.max(-.6,Math.min(.6,targetRX));px=e.clientX;py=e.clientY});
+ stage.addEventListener('wheel',e=>{camera.position.z=Math.max(5.4,Math.min(11,camera.position.z+e.deltaY*.01))},{passive:true});
+}
+function resize3D(){let st=$('stage');renderer.setSize(st.clientWidth,st.clientHeight);camera.aspect=st.clientWidth/st.clientHeight;camera.updateProjectionMatrix()}
+function animate3D(){requestAnimationFrame(animate3D);let t=performance.now()/1000;
+ if(autoFlip!==null){tape.rotation.y+=(autoFlip-tape.rotation.y)*.09;if(Math.abs(autoFlip-tape.rotation.y)<.01){tape.rotation.y=autoFlip;autoFlip=null}}
+ else tape.rotation.y+=(targetRY-tape.rotation.y)*.06;
+ tape.rotation.x+=(targetRX-tape.rotation.x)*.06;tape.position.y=Math.sin(t*1.1)*.09;
+ if(playing){let sp=pixelSide?.55:.16;[reelL,reelR,reelLB,reelRB].forEach(r=>r.rotation.z-=sp);let p=elapsed/Math.max(1,tracks[cur].d);tape.userData.spoolL.scale.setScalar(1.15-p*.55);tape.userData.spoolR.scale.setScalar(.6+p*.55)}
+ renderer.render(scene,camera)}
+function flipTape(toPixel){
+ pixelSide=toPixel?true:!pixelSide;
+ document.body.classList.toggle('pixelmode',pixelSide);
+ $('scene').classList.toggle('pixel',pixelSide);
+ // côté pixel = rendu basse résolution agrandi, comme un sprite PS1/PS3 rétro
+ if(renderer)renderer.setPixelRatio(pixelSide?.32:Math.min(devicePixelRatio,2));
+ $('faceLab').textContent=pixelSide?'FACE B — PIXEL SIDE':'FACE A — HD GLOSSY';
+ let base=Math.round(tape.rotation.y/(Math.PI*2))*Math.PI*2;autoFlip=base+Math.PI*(pixelSide?1:2);targetRY=autoFlip;
+ if(pixelSide)setTimeout(()=>{if(autoFlip===null)autoFlip=tape.rotation.y},50);
+}
+
+/* ================= Player (WebAudio au BPM) ================= */
+function render(){ $('ribbon').innerHTML=tracks.map((x,i)=>`<button class="chip ${i===cur?'on':''} ${fitSet.has(i)?'fit':''}" onclick="playT(${i})"><i style="background:${x.c}"></i><span><b>${x.t}</b> · ${fmt(x.d)}</span><span style="opacity:.65">${Math.round(x.e*100)}%</span></button>`).join('');
+ let x=tracks[cur];$('npTitle').textContent=x.t;$('npArtist').textContent=`${x.a} • ${x.bpm} BPM • Énergie ${Math.round(x.e*100)}%`;$('tTot').textContent=fmt(x.d);
+ $('statTracks').textContent=tracks.length;$('statDur').textContent=fmt(tracks.reduce((s,y)=>s+y.d,0));$('statEnergy').textContent=Math.round(tracks.reduce((s,y)=>s+y.e,0)/tracks.length*100)+'%';tick();drawPoster(false)}
+function tick(){let x=tracks[cur];$('prog').style.width=(elapsed/x.d*100)+'%';$('tCur').textContent=fmt(elapsed)}
+function ensureAudio(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}
+function beat(){if(!playing)return;ensureAudio();let o=actx.createOscillator(),g=actx.createGain();o.frequency.value=52+tracks[cur].e*46;g.gain.setValueAtTime(.16,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.16);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.18)}
+function playT(i){cur=i;elapsed=0;playing=true;$('btnPlay').textContent='❚❚';clearInterval(timer);timer=setInterval(()=>{elapsed++;if(elapsed>=tracks[cur].d)nextT();tick()},1000);clearInterval(beatTimer);beatTimer=setInterval(beat,60000/tracks[cur].bpm);render()}
+function togglePlay(){playing?pauseT():(elapsed?resumeT():playT(cur))}
+function resumeT(){playing=true;$('btnPlay').textContent='❚❚';clearInterval(timer);timer=setInterval(()=>{elapsed++;if(elapsed>=tracks[cur].d)nextT();tick()},1000);clearInterval(beatTimer);beatTimer=setInterval(beat,60000/tracks[cur].bpm);render()}
+function pauseT(){playing=false;$('btnPlay').textContent='▶';clearInterval(timer);clearInterval(beatTimer);render()}
+function stopT(){pauseT();elapsed=0;tick()}function nextT(){playT((cur+1)%tracks.length)}function prevT(){playT((cur-1+tracks.length)%tracks.length)}
+function seekT(s){elapsed=Math.max(0,Math.min(tracks[cur].d-1,elapsed+s));tick();ensureAudio();let o=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(s>0?800:500,actx.currentTime);o.frequency.linearRampToValueAtTime(s>0?1700:180,actx.currentTime+.22);g.gain.value=.04;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.25)}
+
+/* ================= MoodCurve fusionné ================= */
+const cv=$('curve'),cx=cv.getContext('2d');let drawing=false;
+function drawCurve(){let W=cv.width,H=cv.height;cx.clearRect(0,0,W,H);cx.strokeStyle='#57b7ff';cx.lineWidth=4;cx.shadowColor='#57b7ff';cx.shadowBlur=10;cx.beginPath();curvePts.forEach((p,i)=>{let x=i/59*W,y=H-14-p*(H-30);i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke();cx.shadowBlur=0;cx.fillStyle='#a9c6da';cx.font='13px monospace';cx.fillText('ÉNERGIE →',10,18)}
+function curvePos(e){let r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:1-(e.clientY-r.top)/r.height}}
+cv.addEventListener('pointerdown',e=>{drawing=true;let p=curvePos(e);curvePts[Math.round(p.x*59)]=Math.max(.05,Math.min(1,p.y));drawCurve()});
+cv.addEventListener('pointermove',e=>{if(!drawing)return;let p=curvePos(e),i=Math.max(0,Math.min(59,Math.round(p.x*59)));curvePts[i]=Math.max(.05,Math.min(1,p.y));drawCurve()});addEventListener('pointerup',()=>drawing=false);
+function preset(k){curvePts=curvePts.map((_,i)=>{let p=i/59;return k==='sport'?.25+.65*Math.sin(Math.min(p*1.4,1)*Math.PI):k==='soiree'?.2+.75*p:k==='roller'?.5+.45*Math.sin(p*Math.PI*4):.25+.08*Math.sin(p*6)});drawCurve()}
+function applyCurve(){let pool=[...tracks],out=[];for(let i=0;i<tracks.length;i++){let target=curvePts[Math.round(i/(tracks.length-1)*59)];let best=pool.reduce((a,b)=>Math.abs(b.e-target)<Math.abs(a.e-target)?b:a);out.push(best);pool.splice(pool.indexOf(best),1)}tracks=out;fitSet.clear();cur=0;elapsed=0;$('moodMsg').textContent='✓ '+tracks.map(x=>Math.round(x.e*100)+'%').join(' → ');render()}
+
+/* ================= TimeFit fusionné ================= */
+function setMins(v){$('mins').value=v;$('minsLab').textContent=v+' min';timefit()}
+function timefit(){let target=+$('mins').value*60,dp=Array(target+1).fill(null);dp[0]=[];tracks.forEach((x,idx)=>{for(let s=target-x.d;s>=0;s--)if(dp[s]&&!dp[s+x.d])dp[s+x.d]=[...dp[s],idx]});let best=target;while(best>0&&!dp[best])best--;let sel=dp[best]||[];fitSet=new Set(sel);let chosen=sel.map(i=>tracks[i]);tracks=[...chosen,...tracks.filter(x=>!chosen.includes(x))];fitSet=new Set(chosen.map((_,i)=>i));cur=0;elapsed=0;$('fitMsg').innerHTML=`✓ <b>${fmt(best)}</b> sur ${fmt(target)} — écart ${target-best} sec, ${sel.length} titres entiers en tête de cassette`;render()}
+
+/* ================= Poster fusionné ================= */
+function drawPoster(show){let c=$('posterCanvas'),g=c.getContext('2d');let avg=tracks.reduce((s,x)=>s+x.e,0)/tracks.length;g.fillStyle='#11100e';g.fillRect(0,0,900,1350);tracks.slice(0,6).forEach((x,i)=>{g.fillStyle=x.c;g.fillRect(60+i*130,58,110,26)});let cxp=450,cyp=510,R=175+avg*120,pts=avg>.6?18:72;g.fillStyle=tracks[0].c;g.beginPath();for(let i=0;i<=pts;i++){let a=i/pts*Math.PI*2,rr=R*(avg>.6?.72+.48*Math.abs(Math.sin(i*2.7)):1+.08*Math.sin(i*3)),x=cxp+Math.cos(a)*rr,y=cyp+Math.sin(a)*rr;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.fill();g.fillStyle='#f4ead8';g.font='900 56px sans-serif';g.fillText('SYNESTHÉSIE',60,870);g.font='26px monospace';g.fillText(($('labelIn').value||'MIXTAPE').toUpperCase(),60,920);g.font='21px monospace';let y=985;tracks.slice(0,9).forEach((x,i)=>{g.fillText(String(i+1).padStart(2,'0')+'  '+x.t+' — '+x.a,60,y);y+=34});g.fillText('Durée '+fmt(tracks.reduce((s,x)=>s+x.d,0))+' • '+new Date().toLocaleDateString('fr-FR')+' • Énergie '+Math.round(avg*100)+'%',60,1295);if(show!==false)$('posterSheet').src=c.toDataURL('image/png')}
+function downloadPoster(){drawPoster(true);let a=document.createElement('a');a.download='tapelab-poster.png';a.href=$('posterCanvas').toDataURL('image/png');a.click()}
+async function loadSpotify(){let tok=$('token').value.trim();if(!tok){$('spMsg').textContent='Collez un token pour charger vos playlists — sinon la démo continue.';return}try{let r=await fetch('https://api.spotify.com/v1/me/playlists?limit=10',{headers:{Authorization:'Bearer '+tok}});if(!r.ok)throw Error(r.status);let j=await r.json();$('spMsg').textContent='✓ '+(j.items?.map(p=>p.name).join(' • ')||'aucune playlist');setLabel(j.items?.[0]?.name||'Playlist Spotify');$('labelIn').value=j.items?.[0]?.name||$('labelIn').value}catch(e){$('spMsg').textContent='Token refusé/expiré — démo conservée.'}}
+
+try{init3D()}catch(error){console.warn('Cassette 3D indisponible :',error);$('fallback').style.display='grid'}drawCurve();render();
+setTimeout(()=>{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>redrawLabel())},300);
+</script></body></html>
