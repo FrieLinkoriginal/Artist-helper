@@ -311,8 +311,10 @@ body[data-style="vhs"] #stage::after{opacity:.5}
 }
 #lyrics.scatter .wp{
   position:absolute;left:0;top:0;display:block;white-space:nowrap;
-  will-change:transform;
+  animation:scatterFloat 4s ease-in-out infinite alternate;
+  will-change:transform,translate;
 }
+@keyframes scatterFloat{from{translate:0 0}to{translate:var(--drift-x,0px) var(--drift-y,0px)}}
 #lyrics.scatter .ln.current{
   background:none !important;-webkit-text-fill-color:#fff;color:#fff;
   text-shadow:0 4px 30px rgba(0,0,0,.55);
@@ -323,7 +325,7 @@ body[data-style="vhs"] #stage::after{opacity:.5}
   animation-delay:calc(var(--i)*70ms);
   will-change:transform,opacity;
 }
-@keyframes scatterIn{from{opacity:0;transform:scale(1.9) rotate(-8deg);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes scatterIn{from{opacity:0;transform:translateY(.32em) scale(1.75) rotate(-7deg);filter:blur(5px)}to{opacity:1;transform:none;filter:blur(0)}}
 
 #lyrics.scatter[data-style="neon"] .ln.current .wi{animation:scatterIn .55s cubic-bezier(.2,1.2,.4,1) forwards, neonPulse 2.6s ease-in-out infinite}
 #lyrics.scatter[data-style="neon"] .ln.current{background:none!important;-webkit-text-fill-color:#fff}
@@ -344,14 +346,6 @@ body[data-style="vhs"] #stage::after{opacity:.5}
 #lyrics.scatter[data-style="chrome"] .ln.current .wi{background-image:linear-gradient(180deg,#fff,#c9f4ff 30%,var(--c2) 50%,var(--c1) 70%,#fff);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 #lyrics.scatter[data-style="poster"] .ln.current .wi{text-shadow:.035em .035em 0 var(--c1),.07em .07em 0 var(--c2),0 .15em .65em rgba(0,0,0,.45)}
 #lyrics.scatter[data-style="swing"] .ln{transform-origin:center}
-
-/* grand éclat multi-position quand "éclaté" est actif */
-#lyrics.scatter.chaos .ln.current .wi:nth-child(3n){animation:scatterIn .55s cubic-bezier(.2,1.2,.4,1) forwards, drift1 7s ease-in-out infinite}
-#lyrics.scatter.chaos .ln.current .wi:nth-child(3n+1){animation:scatterIn .55s cubic-bezier(.2,1.2,.4,1) forwards, drift2 9s ease-in-out infinite}
-#lyrics.scatter.chaos .ln.current .wi:nth-child(3n+2){animation:scatterIn .55s cubic-bezier(.2,1.2,.4,1) forwards, drift3 6s ease-in-out infinite}
-@keyframes drift1{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(.1em,-.18em) rotate(2deg)}}
-@keyframes drift2{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(-.14em,.12em) rotate(-2deg)}}
-@keyframes drift3{0%,100%{transform:translate(0,0)}50%{transform:translate(.06em,.16em)}}
 
 /* minimal */
 [data-style="minimal"] .ln{font-family:var(--lyrFont,'Outfit',sans-serif);font-weight:300;letter-spacing:.06em}
@@ -913,14 +907,14 @@ kbd{font-family:inherit}
       <div id="scatterOpts" style="display:none">
         <label class="fld">Disposition</label>
         <select id="scatterMode">
-          <option value="random">Aléatoire lisible (mots dans l’ordre)</option>
-          <option value="grid">En grille (mots alignés)</option>
+          <option value="random">Parcours souple (gauche → droite, puis bas)</option>
+          <option value="grid">Grille guidée (gauche → droite, puis bas)</option>
         </select>
         <div class="row between" style="margin-top:10px"><span class="lbl">Amplitude <b id="spreadLbl">85%</b></span></div>
         <input type="range" id="spreadRange" min="30" max="100" step="1" value="85">
         <div class="row between"><span class="lbl">Vitesse mot à mot <b id="rateLbl">60%</b></span></div>
         <input type="range" id="rateRange" min="0" max="100" step="1" value="60">
-        <p class="hint">Les mots gardent leur ordre de lecture et se répartissent en lignes légèrement décalées. Leur apparition suit le timing des paroles. Amplitude = largeur occupée à l'écran.</p>
+        <p class="hint">Les mots se répartissent sur plusieurs rangées courtes : lis chaque rangée de gauche à droite, puis descends. Le mot actif s’illumine; de légers flottements animent les mots sans brouiller leur ordre. Amplitude = largeur occupée à l’écran.</p>
       </div>
 
       <div class="sep"></div>
@@ -1412,14 +1406,14 @@ function placeScatter(el, wps, idx){
   const W = host.clientWidth, H = host.clientHeight;
   if (!wps.length || !W || !H) return;
   const spread = S.scatter.spread / 100;
-  const random = S.scatter.mode === 'random';
+  const staggerRows = S.scatter.mode === 'random';
   const available = Math.max(120, W * spread);
   const firstWord = wps[0].firstChild;
   const baseSize = parseFloat(getComputedStyle(firstWord).fontSize) || 48;
   const gap = clamp(baseSize * .42, 12, 42);
+  // Keep each row short: read left-to-right, then continue on the next row.
+  const maxWordsPerRow = wps.length > 2 ? 2 : wps.length;
 
-  // Lay words out in their original reading order. Random mode only varies
-  // the alignment of each row, never the order of the words themselves.
   function makeRows(scale){
     const rows = [];
     let row = { items:[], width:0, height:0 };
@@ -1428,38 +1422,53 @@ function placeScatter(el, wps, idx){
       const width = Math.max(8, wi.offsetWidth) * scale;
       const height = Math.max(baseSize * .9, wi.offsetHeight) * scale;
       const extra = row.items.length ? gap * scale : 0;
-      if (row.items.length && row.width + extra + width > available){
+      if (row.items.length && (row.items.length >= maxWordsPerRow || row.width + extra + width > available)){
         rows.push(row);
         row = { items:[], width:0, height:0 };
       }
       const space = row.items.length ? gap * scale : 0;
-      row.items.push({ wp, width, height, x:row.width + space });
+      row.items.push({ wp, width, height });
       row.width += space + width;
       row.height = Math.max(row.height, height);
     }
     if (row.items.length) rows.push(row);
-    const rowGap = clamp(baseSize * .22, 8, 24) * scale;
+    const rowGap = clamp(baseSize * .34, 12, 34) * scale;
     const totalHeight = rows.reduce((sum, r) => sum + r.height, 0) + Math.max(0, rows.length - 1) * rowGap;
-    return { rows, rowGap, totalHeight };
+    return { rows, rowGap, totalHeight, maxWidth:Math.max(0,...rows.map(r=>r.width)) };
   }
 
   let scale = 1;
   let layout = makeRows(scale);
-  if (layout.totalHeight > H * .74){
-    scale = Math.max(.5, (H * .74) / layout.totalHeight);
-    layout = makeRows(scale);
-  }
+  const widthScale = layout.maxWidth > available ? available / layout.maxWidth : 1;
+  const heightScale = layout.totalHeight > H * .74 ? (H * .74) / layout.totalHeight : 1;
+  scale = Math.min(1, widthScale, heightScale);
+  if (scale < 1) layout = makeRows(scale);
+
   const top = Math.max(30, (H - layout.totalHeight) / 2);
   let y = top;
   layout.rows.forEach((row, ri) => {
-    const spare = Math.max(0, available - row.width);
-    const offset = random ? (hash01(idx * 19 + ri * 7.1) - .5) * Math.min(spare * .7, baseSize * scale * 1.2) : 0;
-    const x0 = Math.max(12, (W - available) / 2 + (available - row.width) / 2 + offset);
-    const rowJitter = random ? (hash01(idx * 31 + ri * 11.3) - .5) * Math.min(10, row.height * .12) : 0;
+    const rowSpan = row.items.reduce((sum,item)=>sum+item.width,0);
+    const rowGap = row.items.length > 1 ? Math.max(gap * scale, (available * .88 - rowSpan) / (row.items.length - 1)) : 0;
+    const rowJitter = staggerRows ? (hash01(idx * 31 + ri * 11.3) - .5) * Math.min(18, row.height * .2) : 0;
+    const stagger = staggerRows ? (hash01(idx * 19 + ri * 7.1) - .5) * Math.min(W * .12, available * .14) : 0;
+    let x;
+    if (row.items.length === 1){
+      const lane = staggerRows ? [-.25,.2,-.08,.28][ri%4] : 0;
+      x = clamp((W-row.items[0].width)/2 + lane*available, 10, Math.max(10,W-row.items[0].width-10));
+    } else {
+      x = clamp((W-available)/2 + available*.06 + stagger, 10, Math.max(10,W-rowSpan-rowGap*(row.items.length-1)-10));
+    }
     for (const item of row.items){
-      const px = clamp(x0 + item.x, 10, Math.max(10, W - item.width - 10));
       item.wp.style.transformOrigin = 'top left';
-      item.wp.style.transform = `translate(${px.toFixed(1)}px, ${(y + rowJitter).toFixed(1)}px) scale(${scale.toFixed(3)})`;
+      item.wp.style.transform = `translate(${x.toFixed(1)}px, ${(y + rowJitter).toFixed(1)}px) scale(${scale.toFixed(3)})`;
+      const wordIndex = wps.indexOf(item.wp);
+      const driftX = ((hash01(idx*43 + wordIndex*13.7)-.5)*32).toFixed(1);
+      const driftY = ((hash01(idx*71 + wordIndex*5.3)-.5)*24).toFixed(1);
+      item.wp.style.setProperty('--drift-x', `${driftX}px`);
+      item.wp.style.setProperty('--drift-y', `${driftY}px`);
+      item.wp.style.animationDuration = `${(3.8 + hash01(wordIndex*17.1)*2.8).toFixed(2)}s`;
+      item.wp.style.animationDelay = `-${(hash01(idx*11 + wordIndex*3.1)*4).toFixed(2)}s`;
+      x += item.width + rowGap;
     }
     y += row.height + layout.rowGap;
   });
@@ -1489,7 +1498,7 @@ function buildDOM(idx){
   refs = { host, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1, wordIdx:-1 };
   const scatterOn = S.scatter.on && !NO_SCATTER.has(S.style);
   host.classList.toggle('scatter', scatterOn);
-  host.classList.toggle('chaos', scatterOn && S.scatter.mode === 'random');
+  host.classList.remove('chaos');
 
   if (!L.lines.length){
     host.classList.remove('scatter','chaos');
@@ -1878,7 +1887,7 @@ function applyLook(){
   host.style.setProperty('--beat-duration', (1.05 / Math.max(.5, S.rhythm)).toFixed(2) + 's');
   document.body.dataset.style = S.style;
   host.classList.toggle('scatter', S.scatter.on && !NO_SCATTER.has(S.style));
-  host.classList.toggle('chaos', S.scatter.on && S.scatter.mode === 'random' && !NO_SCATTER.has(S.style));
+  host.classList.remove('chaos');
 
   // couleurs du panneau
   document.querySelectorAll('.scene-card').forEach(c => {
