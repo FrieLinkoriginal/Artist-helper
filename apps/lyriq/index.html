@@ -159,6 +159,9 @@ body[data-style="vhs"] #stage::after{opacity:.5}
   text-shadow:0 0 .5em color-mix(in srgb, var(--c2) 55%, transparent);
 }
 .ln .wi.dec{opacity:.85;letter-spacing:.02em}
+.ln .wi.word-before{opacity:.56;transition:opacity .12s ease}
+.ln .wi.word-after{opacity:.68;transition:opacity .12s ease}
+.ln .wi.word-current{color:var(--c2)!important;-webkit-text-fill-color:var(--c2)!important;text-shadow:0 0 .55em color-mix(in srgb,var(--c2) 70%,transparent);filter:brightness(1.2);transform:translateY(-.04em) scale(1.035);transition:transform .12s ease,filter .12s ease}
 
 /* confettis de fin de boucle */
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}
@@ -851,7 +854,7 @@ kbd{font-family:inherit}
 
     <section data-pane="paroles" hidden>
       <h3>Paroles</h3>
-      <p class="hint">Une ligne = une phrase à l'écran. <b>Tout défile et s'anime tout seul</b> : les mots apparaissent un à un, calés sur la durée de chaque ligne.</p>
+      <p class="hint">Spotify/LRCLIB donne le plus souvent un horodatage par ligne; Lyriq estime alors le mot courant. Pour une vraie synchro mot à mot, importe un <b>Enhanced LRC</b> avec un horodatage <code>&lt;mm:ss.xx&gt;</code> devant chaque mot.</p>
       <div class="row" style="margin:10px 0">
         <button id="loadLrcBtn" class="btn">Importer .lrc / .txt</button>
         <button id="exampleBtn" class="btn ghost">Exemple</button>
@@ -864,7 +867,7 @@ kbd{font-family:inherit}
         <span class="lbl">Vitesse&nbsp; <b id="speedLbl">5.0 s</b> / ligne</span>
       </div>
       <input type="range" id="speedRange" min="1.5" max="12" step="0.5" value="5">
-      <p class="hint">Durée d'affichage de chaque ligne (mode auto). Les paroles horodatées <code>[00:12.00]</code> utilisent leurs propres timings.</p>
+      <p class="hint">Les fichiers <code>.lrc</code> standard calent les lignes; les Enhanced LRC avec balises de mot <code>&lt;00:12.30&gt;</code> peuvent caler chaque mot précisément.</p>
 
       <div class="sep"></div>
       <h3 style="margin-top:0">Mots éclatés sur l'écran</h3>
@@ -1186,8 +1189,10 @@ function parseLRC(raw){
   const rows = [];
   let metaOffset = 0;
   const linesIn = String(raw||'').replace(/\r/g,'').split('\n');
-  const timeRe = /\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g;
+  const lineTimeRe = /\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g;
+  const wordTimeRe = /<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>/g;
   const metaRe = /^\[(ti|ar|al|by|offset|re|ve):\s*(.*?)\]\s*$/i;
+  const seconds = match => parseInt(match[1],10)*60 + parseFloat(String(match[2]).replace(':','.'));
   for (const rawLine of linesIn){
     const line = rawLine.trim();
     if (!line) continue;
@@ -1196,16 +1201,32 @@ function parseLRC(raw){
       if (meta[1].toLowerCase() === 'offset') metaOffset = (parseInt(meta[2],10)||0) / 1000;
       continue;
     }
-    const tags = [...line.matchAll(timeRe)];
-    const text = line.replace(timeRe, '').trim();
-    if (tags.length){
-      for (const tg of tags){
-        const min = parseInt(tg[1],10);
-        const sec = parseFloat(String(tg[2]).replace(':','.'));
-        rows.push({ t: min*60 + sec, text });
-      }
+    const lineTags = [...line.matchAll(lineTimeRe)];
+    const body = line.replace(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g,'');
+    const wordTags = [...body.matchAll(wordTimeRe)];
+    const text = body.replace(wordTimeRe,'').trim();
+    let wordTimes = null;
+    if (wordTags.length){
+      wordTimes = [];
+      const prefix = body.slice(0,wordTags[0].index).trim();
+      if (prefix) for (const _word of prefix.split(/\s+/)) wordTimes.push(lineTags.length?seconds(lineTags[0]):seconds(wordTags[0]));
+      wordTags.forEach((tag,index)=>{
+        const start = tag.index + tag[0].length;
+        const end = index+1<wordTags.length ? wordTags[index+1].index : body.length;
+        const tokens = body.slice(start,end).trim().split(/\s+/).filter(Boolean);
+        const t0 = seconds(tag), t1 = index+1<wordTags.length ? seconds(wordTags[index+1]) : t0;
+        tokens.forEach((_,wordIndex)=>{
+          const fraction = tokens.length>1 && t1>t0 ? wordIndex/tokens.length : 0;
+          wordTimes.push(t0+(t1-t0)*fraction);
+        });
+      });
+    }
+    if (lineTags.length){
+      for (const tag of lineTags) rows.push({t:seconds(tag),text,wordTimes:wordTimes&&[...wordTimes]});
+    } else if (wordTimes?.length){
+      rows.push({t:wordTimes[0],text,wordTimes});
     } else {
-      rows.push({ t: null, text: line });
+      rows.push({t:null,text:line});
     }
   }
   return { rows, metaOffset };
@@ -1217,12 +1238,12 @@ function buildLines(raw){
   const plain = rows.filter(r => r.t == null);
   let arr = [];
   if (!timed.length){
-    arr = plain.map(r => ({ t: null, end: null, text: r.text }));
+    arr = plain.map(r => ({ t: null, end: null, text: r.text, wordTimes: null }));
     L.timed = false;
   } else {
-    arr = timed.map(r => ({ t: Math.max(0, r.t + metaOffset), end: null, text: r.text }));
+    arr = timed.map(r => ({ t: Math.max(0, r.t + metaOffset), end: null, text: r.text, wordTimes: r.wordTimes ? r.wordTimes.map(t=>Math.max(0,t+metaOffset)) : null }));
     let cursor = arr.length ? arr[arr.length-1].t + 4 : 0;
-    for (const p of plain){ arr.push({ t: cursor, end: null, text: p.text }); cursor += 4; }
+    for (const p of plain){ arr.push({ t: cursor, end: null, text: p.text, wordTimes: null }); cursor += 4; }
     L.timed = true;
   }
   for (let i=0;i<arr.length;i++){
@@ -1289,7 +1310,7 @@ const SCATTER_ANIM = {
 };
 
 let lastSig = '';
-let refs = { host:null, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1 };
+let refs = { host:null, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1, wordIdx:-1 };
 const lineFx = { idx:0, start:performance.now() };
 
 function hash01(n){ const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -1430,7 +1451,7 @@ function applyWordTiming(wis){
 function buildDOM(idx){
   const host = $('#lyrics');
   host.innerHTML = '';
-  refs = { host, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1 };
+  refs = { host, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1, wordIdx:-1 };
   const scatterOn = S.scatter.on && !NO_SCATTER.has(S.style);
   host.classList.toggle('scatter', scatterOn);
   host.classList.toggle('chaos', scatterOn && S.scatter.mode === 'random');
@@ -1505,6 +1526,23 @@ function buildDOM(idx){
   }
 }
 
+function wordFocusIndex(line, lyricTime, progress){
+  const count=refs.words.length;
+  if(!count)return -1;
+  if(line.wordTimes?.length>=count){
+    let active=-1;
+    for(let i=0;i<count;i++){if(lyricTime+0.015>=line.wordTimes[i])active=i;else break}
+    return active;
+  }
+  const duration=Math.max(.2,(line.end??(line.t||0)+lineDurMs(lineFx.idx)/1000)-(line.t||0));
+  const p=clamp((lyricTime-(line.t||0))/duration,0,1);
+  const weights=refs.words.map(word=>Math.max(1,[...word.textContent.replace(/[^\p{L}\p{N}]/gu,'')].length));
+  const total=weights.reduce((sum,value)=>sum+value,0)||1;
+  let cursor=p*total;
+  for(let i=0;i<weights.length;i++){cursor-=weights[i];if(cursor<0||i===weights.length-1)return i}
+  return count-1;
+}
+
 function render(force=false){
   const n = L.lines.length;
   const now = performance.now();
@@ -1530,6 +1568,16 @@ function render(force=false){
     if (Math.abs(est - clockNow()) > 0.35){
       clockTo(est);
       render(true);
+    }
+  }
+
+  if(refs.words.length&&idx>=0){
+    const line=L.lines[idx];
+    const lyricTime=clock.synced&&L.timed?clockNow()-S.offset:(line.t||0)+progress*lineDurMs(idx)/1000;
+    const wordIdx=wordFocusIndex(line,lyricTime,progress);
+    if(wordIdx!==refs.wordIdx){
+      refs.words.forEach((word,i)=>{word.classList.toggle('word-before',i<wordIdx);word.classList.toggle('word-current',i===wordIdx);word.classList.toggle('word-after',i>wordIdx)});
+      refs.wordIdx=wordIdx;
     }
   }
 
@@ -2011,6 +2059,7 @@ const SP = {
   track: null,          // track Spotify en cours
   pollTimer: null,
   pollErr: 0,
+  pollBusy: false,
   authTried: false,
   lyrTimer: null,
   lastKey: '',
@@ -2249,7 +2298,7 @@ async function selectPlaylistTrack(loadLyrics=true){
 function startSpotifyPolling(){
   clearInterval(SP.pollTimer);
   SP.pollErr = 0;
-  SP.pollTimer = setInterval(pollSpotify, 6000);
+  SP.pollTimer = setInterval(pollSpotify, 3000);
   pollSpotify();
 }
 function stopSpotifyPolling(){
@@ -2258,8 +2307,12 @@ function stopSpotifyPolling(){
 }
 
 async function pollSpotify(){
-  if (!SP.token || !S.auto.follow) return;
-  const { status, json } = await spotifyApi('/me/player/currently-playing');
+  if (!SP.token || !S.auto.follow || SP.pollBusy) return;
+  SP.pollBusy = true;
+  let status, json;
+  try { ({status,json} = await spotifyApi('/me/player/currently-playing')); }
+  catch(error){ console.warn('Spotify sync:',error); SP.pollBusy=false; return; }
+  SP.pollBusy = false;
   if (status === 401){
     stopSpotifyPolling();
     updateAutoPanel();
@@ -2459,11 +2512,13 @@ function applyLyricsTrack(c, tr){
     lineFx.idx = Math.max(0, activeTimed(clockNow() - S.offset));
     setPlayingUI();
   }
-  setLyrStatus((timed ? '✅ Paroles <b>synchronisées</b>' : '✅ Paroles trouvées <span class="badge-mini">SANS TIMING</span>')
+  const wordTimed=L.lines.some(line=>line.wordTimes?.length);
+  const timingLabel=!timed?'✅ Paroles trouvées <span class="badge-mini">SANS TIMING</span>':wordTimed?'✅ Synchronisation mot à mot':'✅ Synchronisation par ligne <span class="muted">(mot courant estimé)</span>';
+  setLyrStatus(timingLabel
     + ' : <b>' + esc(c.trackName || c.name) + '</b> — ' + esc(c.artistName)
     + (c.duration ? ' <span class="muted">(' + fmtTime(c.duration) + ')</span>' : ''), 'ok');
   nowAutoNote(timed ? '✅ Paroles synchronisées chargées' : '✅ Paroles chargées (défilement auto)', 4000);
-  if ($('#autoPlaylistStatus') && SP.playlistTracks.some(track=>track.id===tr?.id)) $('#autoPlaylistStatus').textContent = `Paroles chargées pour ${tr.name} — ${tr.artist}${timed?' (synchronisées)':''}. La lecture Spotify en direct fera suivre le titre automatiquement.`;
+  if ($('#autoPlaylistStatus') && SP.playlistTracks.some(track=>track.id===tr?.id)) $('#autoPlaylistStatus').textContent = `Paroles chargées pour ${tr.name} — ${tr.artist}${wordTimed?' (mot à mot)':timed?' (ligne synchronisée, mot estimé)':''}. La lecture Spotify en direct fera suivre le titre automatiquement.`;
   toast(timed ? 'Paroles synchronisées chargées ✓' : 'Paroles chargées ✓');
   render(true);
 }
