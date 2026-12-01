@@ -765,7 +765,7 @@ kbd{font-family:inherit}
 
     <section data-pane="auto">
       <h3>Paroles automatiques</h3>
-      <p class="hint">Connecte ton compte Spotify : Lyriq détecte <b>tout seul la chanson en cours</b> et récupère ses <b>paroles synchronisées</b> sur LRCLIB (base libre de fichiers .lrc). Zéro à taper.</p>
+      <p class="hint">Le Client ID Spotify public est déjà intégré à Lyriq : personne n'a à coller de token. Chaque personne doit seulement autoriser son propre compte une fois. Lyriq détecte ensuite <b>la chanson en cours</b> et récupère ses <b>paroles synchronisées</b> sur LRCLIB.</p>
 
       <div class="auto-card">
         <div class="spot-head">
@@ -2482,7 +2482,7 @@ function connectUI(connected){
   const miss = $('#spotClientMissing');
   if (!dot) return;
   dot.className = 'spot-dot' + (connected ? ' on' : SP.token ? ' wait' : '');
-  st.textContent = connected || SP.token ? 'Spotify connecté' : (SP.clientId ? 'Spotify prêt à connecter' : 'Spotify non connecté');
+  st.textContent = connected || SP.token ? 'Spotify connecté' : 'Client ID intégré — autorisation du compte requise';
   btn.textContent = SP.token ? 'Reconnecter' : 'Connecter Spotify';
   lo.hidden = !SP.token;
   rf.hidden = !SP.token;
