@@ -774,31 +774,32 @@ kbd{font-family:inherit}
         </div>
         <div id="spotBody">
           <div id="spotClientMissing">
-            <p class="hint" style="margin-top:8px">Pour te connecter une fois pour toutes, il faut un <b>Client ID</b> Spotify gratuit (2 minutes) — aucun serveur nécessaire :</p>
+            <p class="hint" style="margin-top:8px">Le Client ID Spotify est déjà configuré. Il faut simplement autoriser cette adresse de retour dans les réglages de l'application Spotify :</p>
             <ol class="steps">
-              <li>Va sur <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> → <b>Create app</b>.</li>
-              <li>Dans <b>Redirect URIs</b>, ajoute l'adresse de cette page (voir bouton ci-dessous).</li>
-              <li>Coche <b>Web API</b> → Save.</li>
-              <li>Copie le <b>Client ID</b> et colle-le ici.</li>
+              <li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> et sélectionne l'application liée à ce Client ID.</li>
+              <li>Dans <b>Redirect URIs</b>, ajoute l'adresse exacte ci-dessous. Fais de même avec l'adresse affichée dans TAPELAB'90.</li>
+              <li>Enregistre, puis clique sur <b>Connecter Spotify</b>. Tu devras autoriser l'accès à ton compte une fois.</li>
             </ol>
-            <div class="row" style="margin:12px 0">
-              <input type="text" id="spotClientIn" placeholder="Client ID Spotify" style="flex:1;min-width:0">
-              <button class="btn" id="spotSaveClient">OK</button>
-            </div>
-            <div class="row">
-              <button class="btn mini" id="copyRedirect">📋 Copier l'adresse de redirection</button>
-            </div>
-            <p class="hint" id="redirectHint"></p>
+            <input type="hidden" id="spotClientIn" value="f9d597a7455345bea4396d3fc5ff4398">
+            <div class="row"><button class="btn mini" id="copyRedirect">📋 Copier l'adresse de redirection</button></div>
           </div>
         </div>
       </div>
+      <p class="hint" style="margin:8px 0"><span id="redirectHint"></span> <button class="btn mini" id="copyRedirectAlways" type="button">Copier</button><br>En mode développement, ajoute aussi les comptes des utilisateurs dans Spotify Developer Dashboard.</p>
 
       <div class="row" style="margin-top:12px">
         <button class="btn primary" id="spotConnect" style="flex:1">Connecter Spotify</button>
         <button class="btn ghost" id="spotRefresh" hidden title="Rafraîchir">↻</button>
         <button class="btn ghost" id="spotLogout" hidden>Déconnecter</button>
       </div>
-      <label class="switch" style="margin-top:6px">
+      <div class="auto-card" style="margin-top:14px">
+        <h3 style="margin-top:0">Charger une playlist</h3>
+        <p class="hint">Colle un lien Spotify : Lyriq charge ses titres, puis cherche automatiquement les paroles du premier. Les titres qui jouent sur Spotify restent suivis en direct.</p>
+        <div class="row"><input type="url" id="autoPlaylistUrl" placeholder="https://open.spotify.com/playlist/…" style="flex:1;min-width:0"><button class="btn" id="autoPlaylistLoad">Charger</button></div>
+        <div class="row" style="margin-top:8px"><select id="autoPlaylistTrack" style="flex:1;min-width:0" disabled><option value="">Aucune playlist chargée</option></select><button class="btn" id="autoPlaylistLyrics" disabled>Afficher les paroles</button></div>
+        <p class="hint" id="autoPlaylistStatus" aria-live="polite"></p>
+      </div>
+      <label class="switch" style="margin-top:12px">
         <span class="sw-lbl">Paroles automatiques (Spotify → LRCLIB)</span>
         <input type="checkbox" id="autoToggle" checked><span class="track"></span>
       </label>
@@ -1082,7 +1083,7 @@ const DEFAULTS = {
   auto: {
     on: true,
     follow: true,
-    clientId: ''
+    clientId: 'f9d597a7455345bea4396d3fc5ff4398'
   },
   showTitle: true,
   title: '',
@@ -2012,9 +2013,12 @@ const SP = {
   pollErr: 0,
   authTried: false,
   lyrTimer: null,
-  lastKey: ''
+  lastKey: '',
+  playlistTracks: [],
+  playlistName: ''
 };
-const SPOT_SCOPES = 'user-read-currently-playing user-read-playback-state';
+const DEFAULT_SPOTIFY_CLIENT_ID = 'f9d597a7455345bea4396d3fc5ff4398';
+const SPOT_SCOPES = 'user-read-currently-playing user-read-playback-state playlist-read-private playlist-read-collaborative';
 
 const autoWidget = { timer:null, hideTimer:null };
 
@@ -2187,6 +2191,61 @@ async function spotifyApi(path){
   return { status: res.status, json };
 }
 
+function spotifyPlaylistId(value){
+  const raw=String(value||'').trim();
+  return raw.match(/(?:spotify:playlist:|open\.spotify\.com\/(?:intl-[a-z]{2}\/)?playlist\/)([A-Za-z0-9]+)/i)?.[1]
+    ||(/^[A-Za-z0-9]{16,64}$/.test(raw)?raw:null);
+}
+async function loadSpotifyPlaylist(){
+  const input=$('#autoPlaylistUrl'),status=$('#autoPlaylistStatus'),select=$('#autoPlaylistTrack'),button=$('#autoPlaylistLyrics');
+  const raw=input.value.trim(),id=spotifyPlaylistId(raw);
+  if(!id){status.textContent='Colle un lien Spotify de playlist valide (Partager → Copier le lien).';return}
+  if(!SP.token){
+    sessionStorage.setItem('lyriq.pendingPlaylist',raw);
+    status.textContent='Connexion Spotify nécessaire : autorise l’accès, la playlist se chargera ensuite.';
+    startSpotifyAuth();return;
+  }
+  status.textContent='Chargement des titres de la playlist…';button.disabled=true;select.disabled=true;
+  try{
+    const metadata=await spotifyApi('/playlists/'+encodeURIComponent(id));
+    if(metadata.status!==200)throw new Error(metadata.json?.error?.message||`Spotify ${metadata.status}`);
+    const tracks=[];let offset=0,endpoint='/playlists/'+encodeURIComponent(id)+'/items';
+    while(true){
+      let page=await spotifyApi(endpoint+'?limit=50&offset='+offset);
+      if(page.status===404&&offset===0){endpoint='/playlists/'+encodeURIComponent(id)+'/tracks';page=await spotifyApi(endpoint+'?limit=50&offset=0')}
+      if(page.status!==200)throw new Error(page.json?.error?.message||`Spotify ${page.status}`);
+      const entries=page.json?.items||[];
+      for(const entry of entries){
+        const item=entry?.item||entry?.track;
+        if(!item||item.type==='episode'||item.is_local)continue;
+        tracks.push({id:item.id,name:item.name||'Titre sans nom',artist:(item.artists||[]).map(artist=>artist.name).filter(Boolean).join(', ')||'Artiste inconnu',duration:(item.duration_ms||0)/1000,art:item.album?.images?.[0]?.url||'',progress:0,playing:false,fetchedAt:performance.now()});
+      }
+      offset+=entries.length;
+      if(!page.json?.next||!entries.length)break;
+    }
+    if(!tracks.length)throw new Error('Aucun titre importable dans cette playlist.');
+    SP.playlistTracks=tracks;SP.playlistName=metadata.json.name||'Playlist Spotify';SP.lastKey='';
+    select.replaceChildren(...tracks.map((track,index)=>new Option(`${String(index+1).padStart(2,'0')} · ${track.name} — ${track.artist}`,String(index))));
+    select.disabled=false;button.disabled=false;
+    const currentIndex=SP.track?tracks.findIndex(track=>track.id===SP.track.id):-1;
+    select.value=String(currentIndex>=0?currentIndex:0);
+    status.textContent=currentIndex>=0?`${SP.playlistName} — ${tracks.length} titres. Le titre en cours est dans la playlist : recherche de ses paroles…`:`${SP.playlistName} — ${tracks.length} titres. Recherche des paroles du premier titre…`;
+    await selectPlaylistTrack(true);
+  }catch(error){
+    status.textContent=`Playlist non chargée : ${error.message}. Reconnecte Spotify si l’accès est refusé.`;
+    if(/403|401/.test(error.message))toast('Reconnecte Spotify pour autoriser l’accès aux playlists.');
+  }finally{button.disabled=SP.playlistTracks.length===0;select.disabled=SP.playlistTracks.length===0}
+}
+async function selectPlaylistTrack(loadLyrics=true){
+  const index=Number($('#autoPlaylistTrack')?.value);
+  const track=SP.playlistTracks[index];
+  if(!track)return;
+  SP.lastKey='';
+  const target=SP.track?.id&&SP.track.id===track.id?SP.track:track;
+  if(loadLyrics)await loadLyricsFor(target,true);
+  else $('#autoPlaylistStatus').textContent=`Sélection : ${track.name} — ${track.artist}. Clique sur « Afficher les paroles ».`;
+}
+
 function startSpotifyPolling(){
   clearInterval(SP.pollTimer);
   SP.pollErr = 0;
@@ -2299,9 +2358,9 @@ function pickBest(list, tr){
   return viable;
 }
 
-async function loadLyricsFor(tr){
+async function loadLyricsFor(tr, force=false){
   const key = tr.id || (tr.name + '|' + tr.artist);
-  if (SP.lastKey === key) return;
+  if (SP.lastKey === key && !force) return;
   setLyrStatus('🔎 Recherche des paroles de <b>' + esc(tr.name) + '</b>…', 'loading');
   nowAutoNote('🔎 Recherche des paroles…');
   let list = [];
@@ -2323,6 +2382,7 @@ async function loadLyricsFor(tr){
     }
   } catch(e){
     setLyrStatus('⚠️ ' + esc(e.message) + '<br>Réessaie dans un instant.', 'error');
+    if ($('#autoPlaylistStatus')) $('#autoPlaylistStatus').textContent = 'Recherche de paroles impossible : ' + e.message;
     nowAutoNote('');
     return;
   }
@@ -2337,6 +2397,7 @@ async function loadLyricsFor(tr){
   } else {
     SP.lastKey = key;
     setLyrStatus('😕 Paroles introuvables pour <b>' + esc(tr.name) + '</b> — ' + esc(tr.artist) + '.<br>Tu peux les coller dans l\'onglet Paroles.', 'error');
+    if ($('#autoPlaylistStatus')) $('#autoPlaylistStatus').textContent = `Paroles introuvables pour ${tr.name} — ${tr.artist}. Choisis un autre titre ou colle les paroles.`;
     nowAutoNote('Paroles introuvables pour ce titre', 5000);
   }
 }
@@ -2402,6 +2463,7 @@ function applyLyricsTrack(c, tr){
     + ' : <b>' + esc(c.trackName || c.name) + '</b> — ' + esc(c.artistName)
     + (c.duration ? ' <span class="muted">(' + fmtTime(c.duration) + ')</span>' : ''), 'ok');
   nowAutoNote(timed ? '✅ Paroles synchronisées chargées' : '✅ Paroles chargées (défilement auto)', 4000);
+  if ($('#autoPlaylistStatus') && SP.playlistTracks.some(track=>track.id===tr?.id)) $('#autoPlaylistStatus').textContent = `Paroles chargées pour ${tr.name} — ${tr.artist}${timed?' (synchronisées)':''}. La lecture Spotify en direct fera suivre le titre automatiquement.`;
   toast(timed ? 'Paroles synchronisées chargées ✓' : 'Paroles chargées ✓');
   render(true);
 }
@@ -2444,13 +2506,18 @@ function updateAutoPanel(){
 }
 
 function wireAuto(){
-  SP.clientId = S.auto.clientId || '';
+  SP.clientId = DEFAULT_SPOTIFY_CLIENT_ID;
   try {
     const tok = JSON.parse(sessionStorage.getItem('lyriq.tok') || 'null');
     if (tok && tok.token){ SP.token = tok.token; SP.expires = tok.expires || 0; }
     SP.refresh = localStorage.getItem('lyriq.refresh') || null;
-    if (!SP.clientId) SP.clientId = localStorage.getItem('lyriq.client') || '';
-  } catch(e){}
+    const previousClient = localStorage.getItem('lyriq.client');
+    if (previousClient && previousClient !== DEFAULT_SPOTIFY_CLIENT_ID){SP.token=null;SP.refresh=null;SP.expires=0;sessionStorage.removeItem('lyriq.tok');localStorage.removeItem('lyriq.refresh');}
+    SP.clientId = DEFAULT_SPOTIFY_CLIENT_ID;
+    localStorage.setItem('lyriq.client', DEFAULT_SPOTIFY_CLIENT_ID);
+  } catch(e){ SP.clientId = DEFAULT_SPOTIFY_CLIENT_ID; }
+  S.auto.clientId = SP.clientId;
+  if ($('#spotClientIn')) $('#spotClientIn').value = SP.clientId;
 
   $('#spotSaveClient')?.addEventListener('click', () => {
     const v = $('#spotClientIn').value.trim();
@@ -2468,7 +2535,15 @@ function wireAuto(){
       () => prompt('Adresse de redirection :', url)
     );
   });
+  $('#copyRedirectAlways')?.addEventListener('click', () => {
+    const url = redirectUri();
+    (navigator.clipboard?.writeText(url) || Promise.reject()).then(() => toast('Adresse copiée ✓'), () => prompt('Adresse de redirection :', url));
+  });
   $('#spotConnect')?.addEventListener('click', startSpotifyAuth);
+  $('#autoPlaylistLoad')?.addEventListener('click', loadSpotifyPlaylist);
+  $('#autoPlaylistUrl')?.addEventListener('keydown', event => { if(event.key==='Enter'){event.preventDefault();loadSpotifyPlaylist()} });
+  $('#autoPlaylistTrack')?.addEventListener('change', () => selectPlaylistTrack(false));
+  $('#autoPlaylistLyrics')?.addEventListener('click', () => selectPlaylistTrack(true));
   $('#spotLogout')?.addEventListener('click', () => {
     SP.token = null; SP.refresh = null; SP.expires = 0; SP.track = null;
     stopSpotifyPolling();
@@ -2663,7 +2738,7 @@ function updatePanelValues(){
 
   $('#autoToggle').checked = S.auto.on;
   $('#followToggle').checked = S.auto.follow;
-  $('#spotClientIn').value = S.auto.clientId || '';
+  $('#spotClientIn').value = S.auto.clientId || DEFAULT_SPOTIFY_CLIENT_ID;
   $('#spotUrl').value = S.spot.url;
   $('#spotShow').checked = S.spot.show;
   $('#spotSize').value = S.spot.size;
@@ -3003,8 +3078,15 @@ renderBg();
 render(true);
 setPlayingUI();
 wireAuto();
-finishSpotifyAuth().then(done => {
+finishSpotifyAuth().then(async done => {
   if (done){ setEditing(true); }
+  updateAutoPanel();
+  const pendingPlaylist = sessionStorage.getItem('lyriq.pendingPlaylist');
+  if (SP.token && pendingPlaylist){
+    sessionStorage.removeItem('lyriq.pendingPlaylist');
+    $('#autoPlaylistUrl').value = pendingPlaylist;
+    await loadSpotifyPlaylist();
+  }
   if (SP.token) startSpotifyPolling();
   updateAutoPanel();
 });
