@@ -128,5 +128,15 @@
     "url": "./apps/lyriq/index.html",
     "type": "HTML",
     "color": "#b8a5f5"
+  },
+  {
+    "id": "tapelab-90",
+    "title": "TAPELAB'90 — Cassette 3D",
+    "description": "Compose une mixtape visuelle : réordonne les titres selon leur énergie, ajuste la durée et génère une affiche rétro.",
+    "category": "Musique & création",
+    "emoji": "📼",
+    "url": "./apps/tapelab-90/index.html",
+    "type": "HTML · 3D",
+    "color": "#8ecbff"
   }
 ]
