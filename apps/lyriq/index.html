@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0b14'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bangers&family=Rubik+Mono+One&family=Orbitron:wght@700;900&family=Outfit:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Orbitron:wght@700;900&family=Outfit:wght@300;400;600;800;900&family=Permanent+Marker&family=Playfair+Display:wght@600;700;800&family=Press+Start+2P&family=Rubik+Mono+One&family=Space+Grotesk:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ============ base ============ */
 :root{
@@ -159,6 +159,9 @@ body[data-style="vhs"] #stage::after{opacity:.5}
   text-shadow:0 0 .5em color-mix(in srgb, var(--c2) 55%, transparent);
 }
 .ln .wi.dec{opacity:.85;letter-spacing:.02em}
+.ln .wi.word-before{opacity:.68;transition:opacity .12s ease}
+.ln .wi.word-after{opacity:.76;transition:opacity .12s ease}
+.ln .wi.word-current{color:var(--c2)!important;-webkit-text-fill-color:var(--c2)!important;text-shadow:0 0 .55em color-mix(in srgb,var(--c2) 70%,transparent);filter:brightness(1.2);font-weight:900;transition:filter .12s ease}
 
 /* confettis de fin de boucle */
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}
@@ -188,7 +191,7 @@ body[data-style="vhs"] #stage::after{opacity:.5}
 @keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.055)}24%{transform:scale(1)}36%{transform:scale(1.03)}}
 
 /* comics */
-[data-style="comic"] .ln{font-family:'Bangers',cursive;letter-spacing:.04em;line-height:1.05}
+[data-style="comic"] .ln{font-family:var(--lyrFont,'Bangers',cursive);letter-spacing:.04em;line-height:1.05}
 [data-style="comic"] .ln.current{
   background:none !important;
   -webkit-text-fill-color:#fff;
@@ -201,7 +204,7 @@ body[data-style="vhs"] #stage::after{opacity:.5}
 @keyframes comicPop{0%{transform:translateY(.35em) scale(.6) rotate(6deg);opacity:0}100%{transform:none;opacity:1}}
 
 /* machine à écrire */
-[data-style="typewriter"] .ln{font-family:'Rubik Mono One','Courier New',monospace;font-size:calc(var(--tsize) * .72);line-height:1.5;text-align:left}
+[data-style="typewriter"] .ln{font-family:var(--lyrFont,'Rubik Mono One','Courier New',monospace);font-size:calc(var(--tsize) * .72);line-height:1.5;text-align:left}
 [data-style="typewriter"] .ln.prev,[data-style="typewriter"] .ln.next{opacity:.14;filter:blur(1px)}
 [data-style="typewriter"] .ln.current{
   background:none !important;-webkit-text-fill-color:#fff;color:#fff;
@@ -333,6 +336,13 @@ body[data-style="vhs"] #stage::after{opacity:.5}
 #lyrics.scatter[data-style="liquid"] .ln.current{background:none!important;-webkit-text-fill-color:#fff}
 #lyrics.scatter[data-style="bounce"] .ln.current .wi{animation:scatterIn .55s cubic-bezier(.2,1.2,.4,1) forwards, wordHop .6s ease-in-out infinite alternate;animation-delay:calc(var(--i)*70ms),calc(var(--i)*70ms + .5s)}
 #lyrics.scatter[data-style="wave"] .ln.current .wi{animation:scatterIn .55s cubic-bezier(.2,1.2,.4,1) forwards, waveW 1.25s ease-in-out infinite;animation-delay:calc(var(--i)*70ms),calc(var(--i)*70ms + .5s)}
+#lyrics.scatter[data-style="editorial"] .ln.current .wi{font-family:var(--lyrFont,'DM Serif Display',Georgia,serif);font-style:italic}
+#lyrics.scatter[data-style="marker"] .ln.current .wi{text-decoration:underline wavy var(--c1);text-underline-offset:.12em}
+#lyrics.scatter[data-style="karaoke"] .ln.current .wi.word-current{color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 0 .2em #fff,0 0 .8em var(--c1)}
+#lyrics.scatter[data-style="outline"] .ln.current .wi{-webkit-text-fill-color:transparent!important;-webkit-text-stroke:.035em rgba(255,255,255,.9)}
+#lyrics.scatter[data-style="outline"] .ln.current .wi.word-current{-webkit-text-fill-color:var(--c2)!important;-webkit-text-stroke:0}
+#lyrics.scatter[data-style="chrome"] .ln.current .wi{background-image:linear-gradient(180deg,#fff,#c9f4ff 30%,var(--c2) 50%,var(--c1) 70%,#fff);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#lyrics.scatter[data-style="poster"] .ln.current .wi{text-shadow:.035em .035em 0 var(--c1),.07em .07em 0 var(--c2),0 .15em .65em rgba(0,0,0,.45)}
 #lyrics.scatter[data-style="swing"] .ln{transform-origin:center}
 
 /* grand éclat multi-position quand "éclaté" est actif */
@@ -344,13 +354,13 @@ body[data-style="vhs"] #stage::after{opacity:.5}
 @keyframes drift3{0%,100%{transform:translate(0,0)}50%{transform:translate(.06em,.16em)}}
 
 /* minimal */
-[data-style="minimal"] .ln{font-family:'Outfit',sans-serif;font-weight:300;letter-spacing:.06em}
+[data-style="minimal"] .ln{font-family:var(--lyrFont,'Outfit',sans-serif);font-weight:300;letter-spacing:.06em}
 [data-style="minimal"] .ln.current{font-weight:800;letter-spacing:.02em}
 [data-style="minimal"] .ln.prev,[data-style="minimal"] .ln.next{transform:none}
 [data-style="minimal"] .ln.next{letter-spacing:.1em;text-transform:uppercase;font-size:calc(var(--tsize)*.55)}
 
 /* glitch */
-[data-style="glitch"] .ln{font-family:'Orbitron',sans-serif;font-weight:900;letter-spacing:.04em}
+[data-style="glitch"] .ln{font-family:var(--lyrFont,'Orbitron',sans-serif);font-weight:900;letter-spacing:.04em}
 [data-style="glitch"] .ln.current{
   background:none!important;-webkit-text-fill-color:#fff;
   text-shadow:2px 0 #ff2d55, -2px 0 #00e5ff;
@@ -368,7 +378,7 @@ body[data-style="vhs"] #stage::after{opacity:.5}
 @keyframes glitchSkew{0%,92%,100%{transform:skewX(0)}93%{transform:skewX(3deg)}95%{transform:skewX(-2deg)}97%{transform:skewX(1deg)}}
 
 /* vhs */
-[data-style="vhs"] .ln{font-family:'Bebas Neue',sans-serif;font-weight:400;letter-spacing:.06em;text-transform:uppercase}
+[data-style="vhs"] .ln{font-family:var(--lyrFont,'Bebas Neue',sans-serif);font-weight:400;letter-spacing:.06em;text-transform:uppercase}
 [data-style="vhs"] .ln.current{
   background:none!important;-webkit-text-fill-color:#fff;
   text-shadow:-3px 0 rgba(255,0,90,.55), 3px 0 rgba(0,229,255,.55), 0 0 22px rgba(255,255,255,.25);
@@ -389,6 +399,33 @@ body[data-style="vhs"] #stage::after{opacity:.5}
 [data-style="slide"] .ln.current{animation:slideIn .45s cubic-bezier(.2,.9,.2,1);border-left:.14em solid var(--c1);padding-left:.3em;margin-left:-.44em}
 [data-style="slide"] .ln.prev{transform:translateX(-1.2em) scale(.85)}
 @keyframes slideIn{from{transform:translateX(-1.6em);opacity:0}to{transform:none;opacity:1}}
+
+/* looks typographiques plus marqués */
+[data-style="editorial"] .ln{font-family:var(--lyrFont,'DM Serif Display',Georgia,serif);font-weight:400;letter-spacing:-.045em;line-height:1.08}
+[data-style="editorial"] .ln.current{background:none!important;-webkit-text-fill-color:#fff;color:#fff;font-style:italic;text-shadow:0 .06em .7em color-mix(in srgb,var(--c1) 60%,transparent)}
+[data-style="editorial"] .ln.current .wi.word-current{font-style:normal}
+
+[data-style="marker"] .ln{font-family:var(--lyrFont,'Permanent Marker',cursive);font-weight:400;letter-spacing:-.025em;line-height:1.15}
+[data-style="marker"] .ln.current{background:none!important;-webkit-text-fill-color:#fff;color:#fff;text-decoration:underline wavy var(--c1);text-decoration-thickness:.055em;text-underline-offset:.16em;text-shadow:.035em .045em 0 #000,0 0 .45em color-mix(in srgb,var(--c2) 45%,transparent);transform:rotate(-.8deg)}
+
+[data-style="karaoke"] .ln{font-family:var(--lyrFont,'Space Grotesk',sans-serif);font-weight:700;letter-spacing:-.035em}
+[data-style="karaoke"] .ln.current{background:none!important;-webkit-text-fill-color:#fff;color:#fff;text-shadow:0 .08em .8em rgba(0,0,0,.5)}
+[data-style="karaoke"] .ln.current .wi.word-before{opacity:.5}
+[data-style="karaoke"] .ln.current .wi.word-after{opacity:.72}
+[data-style="karaoke"] .ln.current .wi.word-current{color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 0 .2em #fff,0 0 .8em var(--c1);filter:none}
+
+[data-style="outline"] .ln{font-family:var(--lyrFont,'Oswald','Arial Narrow',sans-serif);font-weight:700;letter-spacing:.025em;text-transform:uppercase}
+[data-style="outline"] .ln.current{background:none!important;color:transparent;-webkit-text-fill-color:transparent;-webkit-text-stroke:.035em rgba(255,255,255,.9);text-shadow:0 0 .45em color-mix(in srgb,var(--c1) 60%,transparent)}
+[data-style="outline"] .ln.current .wi.word-current{color:var(--c2)!important;-webkit-text-fill-color:var(--c2)!important;-webkit-text-stroke:0;text-shadow:0 0 .6em var(--c2)}
+
+[data-style="chrome"] .ln{font-family:var(--lyrFont,'Orbitron',sans-serif);font-weight:900;letter-spacing:.015em}
+[data-style="chrome"] .ln.current{background-image:linear-gradient(180deg,#fff 0%,#c9f4ff 20%,var(--c2) 39%,#fff 51%,var(--c1) 72%,#fff 100%);background-size:100% 220%;background-position:50% 0;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 .06em .08em rgba(0,0,0,.45));animation:chromeShine 2.8s ease-in-out infinite alternate}
+@keyframes chromeShine{to{background-position:50% 100%;filter:drop-shadow(0 .08em .12em color-mix(in srgb,var(--c1) 65%,transparent))}}
+
+[data-style="poster"] .ln{font-family:var(--lyrFont,'Archivo Black',Impact,sans-serif);font-weight:900;letter-spacing:-.055em;text-transform:uppercase;line-height:.98}
+[data-style="poster"] .ln.current{background:none!important;-webkit-text-fill-color:#fff;color:#fff;text-shadow:.035em .035em 0 var(--c1),.07em .07em 0 var(--c2),0 .15em .65em rgba(0,0,0,.45);transform:skewY(-2deg)}
+[data-style="poster"] .ln.current .wi{animation:posterPop .48s cubic-bezier(.2,1.4,.3,1) both;animation-delay:calc(var(--i)*45ms)}
+@keyframes posterPop{from{opacity:0;transform:translateY(.25em) scale(.88)}to{opacity:1;transform:none}}
 
 /* ============ chrome de scène ============ */
 #badge{
@@ -835,6 +872,7 @@ kbd{font-family:inherit}
     <section data-pane="scenes">
       <h3>Ambiances clés en main</h3>
       <div class="scene-grid" id="sceneGrid"></div>
+      <p class="hint">Choisis une direction visuelle complète, puis affine la police, les couleurs et les animations séparément.</p>
       <h3>Style d'écriture</h3>
       <div class="chips" id="styleChips"></div>
       <h3>Couleurs</h3>
@@ -851,7 +889,7 @@ kbd{font-family:inherit}
 
     <section data-pane="paroles" hidden>
       <h3>Paroles</h3>
-      <p class="hint">Une ligne = une phrase à l'écran. <b>Tout défile et s'anime tout seul</b> : les mots apparaissent un à un, calés sur la durée de chaque ligne.</p>
+      <p class="hint">Spotify/LRCLIB donne le plus souvent un horodatage par ligne; Lyriq estime alors le mot courant. Pour une vraie synchro mot à mot, importe un <b>Enhanced LRC</b> avec un horodatage <code>&lt;mm:ss.xx&gt;</code> devant chaque mot.</p>
       <div class="row" style="margin:10px 0">
         <button id="loadLrcBtn" class="btn">Importer .lrc / .txt</button>
         <button id="exampleBtn" class="btn ghost">Exemple</button>
@@ -864,7 +902,7 @@ kbd{font-family:inherit}
         <span class="lbl">Vitesse&nbsp; <b id="speedLbl">5.0 s</b> / ligne</span>
       </div>
       <input type="range" id="speedRange" min="1.5" max="12" step="0.5" value="5">
-      <p class="hint">Durée d'affichage de chaque ligne (mode auto). Les paroles horodatées <code>[00:12.00]</code> utilisent leurs propres timings.</p>
+      <p class="hint">Les fichiers <code>.lrc</code> standard calent les lignes; les Enhanced LRC avec balises de mot <code>&lt;00:12.30&gt;</code> peuvent caler chaque mot précisément.</p>
 
       <div class="sep"></div>
       <h3 style="margin-top:0">Mots éclatés sur l'écran</h3>
@@ -1186,8 +1224,10 @@ function parseLRC(raw){
   const rows = [];
   let metaOffset = 0;
   const linesIn = String(raw||'').replace(/\r/g,'').split('\n');
-  const timeRe = /\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g;
+  const lineTimeRe = /\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g;
+  const wordTimeRe = /<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>/g;
   const metaRe = /^\[(ti|ar|al|by|offset|re|ve):\s*(.*?)\]\s*$/i;
+  const seconds = match => parseInt(match[1],10)*60 + parseFloat(String(match[2]).replace(':','.'));
   for (const rawLine of linesIn){
     const line = rawLine.trim();
     if (!line) continue;
@@ -1196,16 +1236,32 @@ function parseLRC(raw){
       if (meta[1].toLowerCase() === 'offset') metaOffset = (parseInt(meta[2],10)||0) / 1000;
       continue;
     }
-    const tags = [...line.matchAll(timeRe)];
-    const text = line.replace(timeRe, '').trim();
-    if (tags.length){
-      for (const tg of tags){
-        const min = parseInt(tg[1],10);
-        const sec = parseFloat(String(tg[2]).replace(':','.'));
-        rows.push({ t: min*60 + sec, text });
-      }
+    const lineTags = [...line.matchAll(lineTimeRe)];
+    const body = line.replace(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g,'');
+    const wordTags = [...body.matchAll(wordTimeRe)];
+    const text = body.replace(wordTimeRe,'').trim();
+    let wordTimes = null;
+    if (wordTags.length){
+      wordTimes = [];
+      const prefix = body.slice(0,wordTags[0].index).trim();
+      if (prefix) for (const _word of prefix.split(/\s+/)) wordTimes.push(lineTags.length?seconds(lineTags[0]):seconds(wordTags[0]));
+      wordTags.forEach((tag,index)=>{
+        const start = tag.index + tag[0].length;
+        const end = index+1<wordTags.length ? wordTags[index+1].index : body.length;
+        const tokens = body.slice(start,end).trim().split(/\s+/).filter(Boolean);
+        const t0 = seconds(tag), t1 = index+1<wordTags.length ? seconds(wordTags[index+1]) : t0;
+        tokens.forEach((_,wordIndex)=>{
+          const fraction = tokens.length>1 && t1>t0 ? wordIndex/tokens.length : 0;
+          wordTimes.push(t0+(t1-t0)*fraction);
+        });
+      });
+    }
+    if (lineTags.length){
+      for (const tag of lineTags) rows.push({t:seconds(tag),text,wordTimes:wordTimes&&[...wordTimes]});
+    } else if (wordTimes?.length){
+      rows.push({t:wordTimes[0],text,wordTimes});
     } else {
-      rows.push({ t: null, text: line });
+      rows.push({t:null,text:line});
     }
   }
   return { rows, metaOffset };
@@ -1217,12 +1273,12 @@ function buildLines(raw){
   const plain = rows.filter(r => r.t == null);
   let arr = [];
   if (!timed.length){
-    arr = plain.map(r => ({ t: null, end: null, text: r.text }));
+    arr = plain.map(r => ({ t: null, end: null, text: r.text, wordTimes: null }));
     L.timed = false;
   } else {
-    arr = timed.map(r => ({ t: Math.max(0, r.t + metaOffset), end: null, text: r.text }));
+    arr = timed.map(r => ({ t: Math.max(0, r.t + metaOffset), end: null, text: r.text, wordTimes: r.wordTimes ? r.wordTimes.map(t=>Math.max(0,t+metaOffset)) : null }));
     let cursor = arr.length ? arr[arr.length-1].t + 4 : 0;
-    for (const p of plain){ arr.push({ t: cursor, end: null, text: p.text }); cursor += 4; }
+    for (const p of plain){ arr.push({ t: cursor, end: null, text: p.text, wordTimes: null }); cursor += 4; }
     L.timed = true;
   }
   for (let i=0;i<arr.length;i++){
@@ -1289,7 +1345,7 @@ const SCATTER_ANIM = {
 };
 
 let lastSig = '';
-let refs = { host:null, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1 };
+let refs = { host:null, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1, wordIdx:-1 };
 const lineFx = { idx:0, start:performance.now() };
 
 function hash01(n){ const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -1430,7 +1486,7 @@ function applyWordTiming(wis){
 function buildDOM(idx){
   const host = $('#lyrics');
   host.innerHTML = '';
-  refs = { host, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1 };
+  refs = { host, cur:null, curTxt:null, words:[], wps:[], scr:null, magK:-1, wordIdx:-1 };
   const scatterOn = S.scatter.on && !NO_SCATTER.has(S.style);
   host.classList.toggle('scatter', scatterOn);
   host.classList.toggle('chaos', scatterOn && S.scatter.mode === 'random');
@@ -1505,6 +1561,23 @@ function buildDOM(idx){
   }
 }
 
+function wordFocusIndex(line, lyricTime, progress){
+  const count=refs.words.length;
+  if(!count)return -1;
+  if(line.wordTimes?.length>=count){
+    let active=-1;
+    for(let i=0;i<count;i++){if(lyricTime+0.015>=line.wordTimes[i])active=i;else break}
+    return active;
+  }
+  const duration=Math.max(.2,(line.end??(line.t||0)+lineDurMs(lineFx.idx)/1000)-(line.t||0));
+  const p=clamp((lyricTime-(line.t||0))/duration,0,1);
+  const weights=refs.words.map(word=>Math.max(1,[...word.textContent.replace(/[^\p{L}\p{N}]/gu,'')].length));
+  const total=weights.reduce((sum,value)=>sum+value,0)||1;
+  let cursor=p*total;
+  for(let i=0;i<weights.length;i++){cursor-=weights[i];if(cursor<0||i===weights.length-1)return i}
+  return count-1;
+}
+
 function render(force=false){
   const n = L.lines.length;
   const now = performance.now();
@@ -1530,6 +1603,16 @@ function render(force=false){
     if (Math.abs(est - clockNow()) > 0.35){
       clockTo(est);
       render(true);
+    }
+  }
+
+  if(refs.words.length&&idx>=0){
+    const line=L.lines[idx];
+    const lyricTime=clock.synced&&L.timed?clockNow()-S.offset:(line.t||0)+progress*lineDurMs(idx)/1000;
+    const wordIdx=wordFocusIndex(line,lyricTime,progress);
+    if(wordIdx!==refs.wordIdx){
+      refs.words.forEach((word,i)=>{word.classList.toggle('word-before',i<wordIdx);word.classList.toggle('word-current',i===wordIdx);word.classList.toggle('word-after',i>wordIdx)});
+      refs.wordIdx=wordIdx;
     }
   }
 
@@ -2011,6 +2094,7 @@ const SP = {
   track: null,          // track Spotify en cours
   pollTimer: null,
   pollErr: 0,
+  pollBusy: false,
   authTried: false,
   lyrTimer: null,
   lastKey: '',
@@ -2249,7 +2333,7 @@ async function selectPlaylistTrack(loadLyrics=true){
 function startSpotifyPolling(){
   clearInterval(SP.pollTimer);
   SP.pollErr = 0;
-  SP.pollTimer = setInterval(pollSpotify, 6000);
+  SP.pollTimer = setInterval(pollSpotify, 3000);
   pollSpotify();
 }
 function stopSpotifyPolling(){
@@ -2258,8 +2342,12 @@ function stopSpotifyPolling(){
 }
 
 async function pollSpotify(){
-  if (!SP.token || !S.auto.follow) return;
-  const { status, json } = await spotifyApi('/me/player/currently-playing');
+  if (!SP.token || !S.auto.follow || SP.pollBusy) return;
+  SP.pollBusy = true;
+  let status, json;
+  try { ({status,json} = await spotifyApi('/me/player/currently-playing')); }
+  catch(error){ console.warn('Spotify sync:',error); SP.pollBusy=false; return; }
+  SP.pollBusy = false;
   if (status === 401){
     stopSpotifyPolling();
     updateAutoPanel();
@@ -2459,11 +2547,13 @@ function applyLyricsTrack(c, tr){
     lineFx.idx = Math.max(0, activeTimed(clockNow() - S.offset));
     setPlayingUI();
   }
-  setLyrStatus((timed ? '✅ Paroles <b>synchronisées</b>' : '✅ Paroles trouvées <span class="badge-mini">SANS TIMING</span>')
+  const wordTimed=L.lines.some(line=>line.wordTimes?.length);
+  const timingLabel=!timed?'✅ Paroles trouvées <span class="badge-mini">SANS TIMING</span>':wordTimed?'✅ Synchronisation mot à mot':'✅ Synchronisation par ligne <span class="muted">(mot courant estimé)</span>';
+  setLyrStatus(timingLabel
     + ' : <b>' + esc(c.trackName || c.name) + '</b> — ' + esc(c.artistName)
     + (c.duration ? ' <span class="muted">(' + fmtTime(c.duration) + ')</span>' : ''), 'ok');
   nowAutoNote(timed ? '✅ Paroles synchronisées chargées' : '✅ Paroles chargées (défilement auto)', 4000);
-  if ($('#autoPlaylistStatus') && SP.playlistTracks.some(track=>track.id===tr?.id)) $('#autoPlaylistStatus').textContent = `Paroles chargées pour ${tr.name} — ${tr.artist}${timed?' (synchronisées)':''}. La lecture Spotify en direct fera suivre le titre automatiquement.`;
+  if ($('#autoPlaylistStatus') && SP.playlistTracks.some(track=>track.id===tr?.id)) $('#autoPlaylistStatus').textContent = `Paroles chargées pour ${tr.name} — ${tr.artist}${wordTimed?' (mot à mot)':timed?' (ligne synchronisée, mot estimé)':''}. La lecture Spotify en direct fera suivre le titre automatiquement.`;
   toast(timed ? 'Paroles synchronisées chargées ✓' : 'Paroles chargées ✓');
   render(true);
 }
@@ -2605,7 +2695,12 @@ const SCENES = [
   { id:'type',    label:'Machine à écrire', style:'typewriter', c1:'#ffb703', c2:'#fb8500', font:"'Rubik Mono One', monospace" },
   { id:'disco',   label:'Disco flash',    style:'pulse',      c1:'#ff4ecd', c2:'#7c3aed', font:"'Rubik Mono One', monospace" },
   { id:'bounce',  label:'Rebond',        style:'bounce',     c1:'#22c55e', c2:'#a3e635', font:"'Outfit', sans-serif" },
-  { id:'vhs',     label:'VHS rétro',     style:'vhs',        c1:'#22d3ee', c2:'#f472b6', font:"'Bebas Neue', sans-serif" }
+  { id:'vhs',     label:'VHS rétro',     style:'vhs',        c1:'#22d3ee', c2:'#f472b6', font:"'Bebas Neue', sans-serif" },
+  { id:'editorial', label:'Éditorial',    style:'editorial',   c1:'#d8b4fe', c2:'#fff1d6', font:"'DM Serif Display', Georgia, serif" },
+  { id:'marker',    label:'Marqueur',     style:'marker',      c1:'#facc15', c2:'#fb7185', font:"'Permanent Marker', cursive" },
+  { id:'karaoke',   label:'Karaoké',      style:'karaoke',     c1:'#f472b6', c2:'#facc15', font:"'Space Grotesk', sans-serif" },
+  { id:'chrome',    label:'Chrome Y2K',   style:'chrome',      c1:'#a78bfa', c2:'#67e8f9', font:"'Orbitron', sans-serif" },
+  { id:'poster',    label:'Affiche XXL',  style:'poster',      c1:'#fb7185', c2:'#facc15', font:"'Archivo Black', Impact, sans-serif" }
 ];
 
 const STYLES = [
@@ -2614,8 +2709,22 @@ const STYLES = [
   ['shadow','3D pop'],['liquid','Liquide'],['stamp','Tampon'],['magnet','Aimant'],
   ['glitch','Glitch'],['vhs','VHS'],['breathe','Respiration'],['flicker','Néon qui grille'],
   ['bounce','Rebond'],['pulse','Disco'],['glow','Glow'],['slide','Slide'],['minimal','Minimal'],
-  ['marquee','Défilant'],['stack','Empilé']
+  ['marquee','Défilant'],['stack','Empilé'],['editorial','Éditorial'],['marker','Marqueur'],
+  ['karaoke','Karaoké mot à mot'],['outline','Contour'],['chrome','Chrome Y2K'],['poster','Affiche XXL']
 ];
+
+const STYLE_FONTS = {
+  neon:"'Anton', sans-serif",rise:"'Anton', sans-serif",zoom:"'Anton', sans-serif",drop:"'Anton', sans-serif",
+  wave:"'Outfit', sans-serif",typewriter:"'Rubik Mono One', monospace",comic:"'Bangers', cursive",
+  swing:"'Outfit', sans-serif",shadow:"'Anton', sans-serif",liquid:"'Space Grotesk', sans-serif",
+  stamp:"'Archivo Black', Impact, sans-serif",magnet:"'Outfit', sans-serif",glitch:"'Orbitron', sans-serif",
+  vhs:"'Bebas Neue', sans-serif",breathe:"'Space Grotesk', sans-serif",flicker:"'Bebas Neue', sans-serif",
+  bounce:"'Outfit', sans-serif",pulse:"'Rubik Mono One', monospace",glow:"'Anton', sans-serif",
+  slide:"'Space Grotesk', sans-serif",minimal:"'Outfit', sans-serif",marquee:"'Bebas Neue', sans-serif",
+  stack:"'Anton', sans-serif",editorial:"'DM Serif Display', Georgia, serif",marker:"'Permanent Marker', cursive",
+  karaoke:"'Space Grotesk', sans-serif",outline:"'Oswald', 'Arial Narrow', sans-serif",chrome:"'Orbitron', sans-serif",
+  poster:"'Archivo Black', Impact, sans-serif"
+};
 
 const FONTS = [
   ["'Anton', sans-serif", 'Anton — impact'],
@@ -2624,6 +2733,13 @@ const FONTS = [
   ["'Rubik Mono One', monospace", 'Rubik Mono — tech'],
   ["'Orbitron', sans-serif", 'Orbitron — futuriste'],
   ["'Outfit', sans-serif", 'Outfit — épuré'],
+  ["'Space Grotesk', sans-serif", 'Space Grotesk — géométrique'],
+  ["'Archivo Black', Impact, sans-serif", 'Archivo Black — affiche'],
+  ["'Oswald', 'Arial Narrow', sans-serif", 'Oswald — condensé'],
+  ["'DM Serif Display', Georgia, serif", 'DM Serif — éditorial'],
+  ["'Playfair Display', Georgia, serif", 'Playfair — élégant'],
+  ["'Permanent Marker', cursive", 'Permanent Marker — manuscrit'],
+  ["'Press Start 2P', monospace", 'Press Start — arcade'],
   ["Georgia, 'Times New Roman', serif", 'Georgia — classique'],
   ["'Courier New', monospace", 'Courier — machine']
 ];
@@ -2663,7 +2779,7 @@ function buildPanel(){
     b.className = 'chip';
     b.dataset.styleId = id;
     b.textContent = label;
-    b.addEventListener('click', () => { S.style = id; updatePanelValues(); applyLook(); save(); render(true); });
+    b.addEventListener('click', () => { S.style = id; S.font = STYLE_FONTS[id] || S.font; updatePanelValues(); applyLook(); save(); render(true); });
     chips.appendChild(b);
   });
 
