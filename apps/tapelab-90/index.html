@@ -3,6 +3,8 @@
 <title>TAPELAB'90 — Cassette 3D PS3</title>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Space+Grotesk:wght@400;500;700&family=VT323&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.onSpotifyWebPlaybackSDKReady=()=>window.dispatchEvent(new Event('tapelab-spotify-sdk-ready'));</script>
+<script src="https://sdk.scdn.co/spotify-player.js" async></script>
 <style>
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;overflow:hidden;background:#050608;color:#eef2f5;font-family:"Space Grotesk",system-ui,sans-serif}
 #wave{position:fixed;inset:0;z-index:0;opacity:.9}
@@ -26,6 +28,11 @@ body::after{content:"";position:fixed;inset:0;background:radial-gradient(ellipse
 .stats{position:absolute;right:42px;top:26px;text-align:right;font-size:12px;line-height:1.9;opacity:.9;text-shadow:0 2px 10px #000}
 .stats b{font-size:19px;color:#fff}
 .hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:11px;letter-spacing:.18em;opacity:.5;white-space:nowrap}
+.live-audio-control{position:absolute;left:24px;bottom:20px;z-index:4;display:flex;align-items:center;gap:9px;max-width:48vw}
+.live-audio-control button{border:1px solid #ffffff55;border-radius:99px;padding:10px 14px;background:linear-gradient(135deg,#a855f7,#2563eb);color:#fff;font:700 12px system-ui,sans-serif;letter-spacing:.04em;box-shadow:0 8px 28px #0008;cursor:pointer;white-space:nowrap}
+.live-audio-control button.is-live{background:linear-gradient(135deg,#f43f5e,#f97316)}
+#liveAudioStatus{font-size:11px;color:#dcecff;text-shadow:0 1px 8px #000;max-width:260px}
+body.spotify-embed-only .transport,body.spotify-embed-only .progress{display:none}
 #posterSheet{position:absolute;right:5vw;top:50%;transform:translateY(-54%) rotate(2deg);width:min(300px,32vw);box-shadow:0 30px 60px #000c;border:1px solid #ffffff33;display:none}
 body[data-mode="poster"] #posterSheet{display:block}
 body[data-mode="poster"] .hud{max-width:40vw}
@@ -64,7 +71,7 @@ body.spotify-track .transport,body.spotify-track .progress{display:none}
 body.pixelmode{font-family:VT323,monospace}body.pixelmode .hud h1,body.pixelmode .xmb button small{font-family:VT323,monospace;letter-spacing:.05em}
 body.pixelmode .chip,body.pixelmode .deck{border-radius:2px}
 .fallback{position:absolute;inset:0;display:none;place-items:center}.fallback img{width:min(620px,80vw);border-radius:12px}
-@media(max-width:760px){.xmb{padding:12px 16px 0;gap:12px}.xmb button{padding:8px}.clock,.stats{display:none}.hud{left:16px;top:12px}.deck{margin:6px 12px 12px}.ribbon{padding-left:16px}}
+@media(max-width:760px){.xmb{padding:12px 16px 0;gap:12px}.xmb button{padding:8px}.clock,.stats{display:none}.hud{left:16px;top:12px}.deck{margin:6px 12px 12px}.ribbon{padding-left:16px}.live-audio-control{left:10px;bottom:22px;max-width:65vw}.live-audio-control button{padding:8px 10px}.live-audio-control #liveAudioStatus{font-size:10px}.hint{left:auto;right:10px;transform:none;bottom:8px;font-size:9px;max-width:32vw;white-space:normal;text-align:right}}
 </style></head>
 <body data-mode="lecture">
 <canvas id="wave"></canvas>
@@ -86,7 +93,7 @@ body.pixelmode .chip,body.pixelmode .deck{border-radius:2px}
     <div class="hud"><div class="face" id="faceLab">FACE A — HD GLOSSY</div><h1 id="npTitle">Midnight Drive</h1><p id="npArtist">Neon Coast • 118 BPM • Énergie 82%</p></div>
     <div class="stats"><div><b id="statTracks">12</b> titres</div><div><b id="statDur">42:17</b> au total</div><div><b id="statEnergy">61%</b> d'énergie moy.</div></div>
     <img id="posterSheet" alt="Affiche Synesthésie générée depuis la mixtape">
-    <div class="hint">GLISSER POUR TOURNER LA CASSETTE EN 3D • MOLETTE POUR ZOOMER</div>
+    <div class="hint">GLISSER POUR TOURNER LA CASSETTE • MOLETTE POUR ZOOMER</div><div class="live-audio-control"><button id="liveAudioButton" type="button" onclick="toggleLiveAudio()">♫ Réagir au son</button><span id="liveAudioStatus">Choisis cet onglet et partage son audio.</span></div>
   </section>
 
   <div class="ribbon" id="ribbon"></div>
@@ -99,7 +106,7 @@ body.pixelmode .chip,body.pixelmode .deck{border-radius:2px}
       <button class="pixbtn" onclick="flipTape(true)">PIXEL SIDE ▸</button>
     </div>
 
-    <div class="modezone" id="zone-lecture"><p>La mixtape, la courbe, la durée et l'affiche partagent <b>le même ordre de lecture</b> — touchez un titre dans le ruban, ou réorganisez-le depuis Courbe / Durée.</p><div class="row"><input type="text" id="labelIn" value="Ma mixtape de démo" oninput="setLabel(this.value)"><span style="font-size:13px;opacity:.7">← ce nom s'écrit sur l'étiquette 3D</span></div><div class="spotify-tools"><input type="text" id="spotifyClientId" placeholder="Client ID Spotify"><button class="primary" id="spotifyConnect" onclick="connectSpotify()">Connecter Spotify</button><select id="spotifyPlaylists" aria-label="Choisir une playlist Spotify" disabled><option value="">Connecte-toi pour charger tes playlists</option></select><button id="spotifyImport" onclick="importSpotifyPlaylist()" disabled>Importer</button><button id="spotifyDemo" onclick="restoreDemo()">Mixtape démo</button><span id="spMsg" role="status" aria-live="polite">Connexion Spotify optionnelle.</span></div><p class="spotify-note">Pour lier ton compte : crée une app Spotify Developer, ajoute cette URL exacte dans « Redirect URIs », puis colle son Client ID : <code id="spotifyRedirect"></code>. Aucun mot de passe ni secret n'est demandé. L'écoute passe par le lecteur Spotify officiel; les BPM et l'énergie ne sont pas fournis par l'API et sont estimés visuellement. En mode développement, ajoute aussi ton compte comme utilisateur de test.</p></div>
+    <div class="modezone" id="zone-lecture"><p>La mixtape, la courbe, la durée et l'affiche partagent <b>le même ordre de lecture</b> — touchez un titre dans le ruban, ou réorganisez-le depuis Courbe / Durée.</p><div class="row"><input type="text" id="labelIn" value="Ma mixtape de démo" oninput="setLabel(this.value)"><span style="font-size:13px;opacity:.7">← ce nom s'écrit sur l'étiquette 3D</span></div><div class="spotify-tools"><input type="text" id="spotifyClientId" placeholder="Client ID Spotify"><button class="primary" id="spotifyConnect" onclick="connectSpotify()">Connecter Spotify</button><select id="spotifyPlaylists" aria-label="Choisir une playlist Spotify" disabled><option value="">Connecte-toi pour charger tes playlists</option></select><button id="spotifyImport" onclick="importSpotifyPlaylist()" disabled>Importer</button><button id="spotifyDemo" onclick="restoreDemo()">Mixtape démo</button><span id="spMsg" role="status" aria-live="polite">Connexion Spotify optionnelle.</span></div><p class="spotify-note">Pour lier ton compte : crée une app Spotify Developer, ajoute cette URL exacte dans « Redirect URIs », puis colle son Client ID : <code id="spotifyRedirect"></code>. Aucun mot de passe ni secret n'est demandé. L'écoute directe dans TAPELAB nécessite Spotify Premium et l'autorisation « streaming ». La visualisation audio réactive demande aussi de partager l'audio de cet onglet. BPM/énergie restent des estimations. En mode développement, ajoute ton compte comme utilisateur de test.</p></div>
 
     <div class="modezone" id="zone-mood"><p>〰 <b>MoodCurve intégré :</b> dessinez l'énergie directement ici — la cassette se réordonne et les puces du ruban bougent en vrai.</p><canvas id="curve" width="1100" height="180"></canvas><div class="row" style="margin-top:9px"><button onclick="preset('sport')">🏃 Sport</button><button onclick="preset('soiree')">🪩 Soirée</button><button onclick="preset('roller')">🎢 Montagnes russes</button><button onclick="preset('chill')">🌙 Chill</button><button class="primary" onclick="applyCurve()">Réorganiser la cassette</button><span id="moodMsg" style="font-size:12px;opacity:.75"></span></div></div>
 
@@ -122,6 +129,8 @@ let tracks=[
 {t:"Soirée qui monte",a:"DJ Crayon",d:256,bpm:126,e:.79,c:"#d18cff"},{t:"Dernier métro",a:"Ligne 9",d:202,bpm:102,e:.55,c:"#62d0a9"}];
 const demoTracks=tracks.map(track=>({...track}));
 let cur=0,playing=false,elapsed=0,timer=null,actx=null,beatTimer=null,fitSet=new Set();
+let audioCapture={stream:null,context:null,analyser:null,data:null,level:0,bass:0,mid:0,treble:0};
+let spotifyWebPlayer=null,spotifyDeviceId=null,spotifySdkReady=false,spotifySyncTimer=null;
 let curvePts=Array.from({length:60},(_,i)=>.3+.4*Math.abs(Math.sin(i/9)));
 const $=id=>document.getElementById(id),fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+":"+String(Math.round(s%60)).padStart(2,'0');
 
@@ -130,9 +139,77 @@ document.querySelectorAll('.xmb button').forEach(b=>b.onclick=()=>{document.quer
 setInterval(()=>{let d=new Date();$('clock').textContent=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});$('date').textContent=d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})},1000);
 
 /* ================= PS3 wave background ================= */
-const wv=$('wave'),wc=wv.getContext('2d');function wave(){wv.width=innerWidth;wv.height=innerHeight;let t=performance.now()/1600;let g=wc.createLinearGradient(0,0,0,innerHeight);g.addColorStop(0,'#0a1118');g.addColorStop(.55,'#060809');g.addColorStop(1,'#030304');wc.fillStyle=g;wc.fillRect(0,0,wv.width,wv.height);
-for(let k=0;k<3;k++){wc.beginPath();for(let x=0;x<=wv.width;x+=8){let y=wv.height*.42+Math.sin(x/340+t+k)*46+Math.sin(x/130-t*.7+k*2)*18+k*34;x===0?wc.moveTo(x,y):wc.lineTo(x,y)}wc.strokeStyle=`rgba(${120+k*40},${170+k*20},255,${.16-k*.035})`;wc.lineWidth=26-k*6;wc.shadowColor='#4da3ff';wc.shadowBlur=28;wc.stroke()}
-wc.shadowBlur=0;for(let i=0;i<70;i++){wc.fillStyle=`rgba(255,255,255,${.12+((i*37)%50)/90})`;wc.fillRect((i*613)%wv.width,(i*389)%wv.height,1.6,1.6)}requestAnimationFrame(wave)}wave();
+const wv=$('wave'),wc=wv.getContext('2d');
+function sampleLiveAudio(){
+ if(!audioCapture.analyser||!audioCapture.data)return;
+ audioCapture.analyser.getByteFrequencyData(audioCapture.data);
+ const data=audioCapture.data,n=data.length;
+ const average=(from,to)=>{let sum=0,count=0;for(let i=from;i<to;i++){sum+=data[i]/255;count++}return count?sum/count:0};
+ audioCapture.bass=average(1,Math.max(2,Math.floor(n*.08)));
+ audioCapture.mid=average(Math.floor(n*.08),Math.floor(n*.36));
+ audioCapture.treble=average(Math.floor(n*.36),Math.floor(n*.78));
+ audioCapture.level=audioCapture.level*.72+(audioCapture.bass*.52+audioCapture.mid*.34+audioCapture.treble*.14)*.28;
+}
+function wave(){
+ if(wv.width!==innerWidth||wv.height!==innerHeight){wv.width=innerWidth;wv.height=innerHeight}
+ sampleLiveAudio();
+ const W=wv.width,H=wv.height,t=performance.now()/1600,live=!!audioCapture.analyser;
+ const g=wc.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a1118');g.addColorStop(.55,'#060809');g.addColorStop(1,'#030304');
+ wc.fillStyle=g;wc.fillRect(0,0,W,H);
+ for(let k=0;k<3;k++){
+  wc.beginPath();
+  for(let x=0;x<=W;x+=6){
+   const i=Math.min(audioCapture.data?.length-1||0,Math.floor(x/W*(audioCapture.data?.length||1)));
+   const spectrum=live?(audioCapture.data[i]||0)/255:0;
+   const amp=live?18+audioCapture.level*74+spectrum*54:46;
+   const y=H*.42+Math.sin(x/340+t+k)*amp+Math.sin(x/130-t*.7+k*2)*(live?8+audioCapture.mid*42:18)+k*34;
+   x===0?wc.moveTo(x,y):wc.lineTo(x,y);
+  }
+  const bright=live?Math.min(1,.18+audioCapture.level*1.7):.16;
+  wc.strokeStyle=`rgba(${live?150+Math.round(audioCapture.bass*105):120+k*40},${live?100+Math.round(audioCapture.mid*145):170+k*20},255,${bright-k*.035})`;
+  wc.lineWidth=(live?12+audioCapture.level*38:26)-k*6;wc.shadowColor=live?'#b057ff':'#4da3ff';wc.shadowBlur=live?20+audioCapture.level*60:28;wc.stroke();
+ }
+ if(live){
+  const bins=audioCapture.data.length,bars=Math.min(96,Math.floor(W/13)),barW=Math.max(2,W/bars*.46),base=H*.86;
+  wc.shadowBlur=14;
+  for(let i=0;i<bars;i++){
+   const idx=Math.min(bins-1,Math.floor((i/bars)*bins*.72));
+   const value=audioCapture.data[idx]/255;
+   const height=5+value*H*.24;
+   const hue=260-(i/bars)*170+audioCapture.bass*35;
+   wc.fillStyle=`hsla(${hue},95%,${58+value*20}%,${.25+value*.72})`;
+   wc.fillRect(i*W/bars+(W/bars-barW)/2,base-height,barW,height);
+  }
+  wc.shadowBlur=0;
+ }
+ wc.shadowBlur=0;
+ for(let i=0;i<70;i++){wc.fillStyle=`rgba(255,255,255,${.08+((i*37)%50)/120})`;wc.fillRect((i*613)%W,(i*389)%H,1.4,1.4)}
+ requestAnimationFrame(wave);
+}
+async function toggleLiveAudio(){
+ if(audioCapture.stream){stopLiveAudio();return}
+ if(!navigator.mediaDevices?.getDisplayMedia){$('liveAudioStatus').textContent='La capture audio de l’onglet n’est pas disponible dans ce navigateur.';return}
+ try{
+  $('liveAudioStatus').textContent='Choisis cet onglet et coche « Partager l’audio »…';
+  const stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  if(!stream.getAudioTracks().length){stream.getTracks().forEach(track=>track.stop());$('liveAudioStatus').textContent='Aucun son reçu. Relance et coche « Partager l’audio de l’onglet ».';return}
+  const context=new(window.AudioContext||window.webkitAudioContext)();await context.resume();
+  const analyser=context.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.78;
+  const source=context.createMediaStreamSource(stream);source.connect(analyser);
+  audioCapture={...audioCapture,stream,context,analyser,data:new Uint8Array(analyser.frequencyBinCount),level:0,bass:0,mid:0,treble:0};
+  $('liveAudioButton').textContent='■ Arrêter la visualisation';$('liveAudioButton').classList.add('is-live');
+  $('liveAudioStatus').textContent='Analyse du son en direct — le flux reste dans ton navigateur.';
+  stream.getTracks().forEach(track=>track.addEventListener('ended',stopLiveAudio,{once:true}));
+ }catch(error){$('liveAudioStatus').textContent=error.name==='NotAllowedError'?'Partage annulé. Autorise le partage de cet onglet et de son audio.':`Capture audio impossible : ${error.message}`}
+}
+function stopLiveAudio(){
+ const stream=audioCapture.stream,context=audioCapture.context;
+ audioCapture={stream:null,context:null,analyser:null,data:null,level:0,bass:0,mid:0,treble:0};
+ stream?.getTracks().forEach(track=>track.stop());if(context&&context.state!=='closed')context.close();
+ const button=$('liveAudioButton');if(button){button.textContent='♫ Réagir au son';button.classList.remove('is-live')}
+ const status=$('liveAudioStatus');if(status)status.textContent='Visualisation arrêtée.';
+}
+wave();
 
 /* ================= THREE.JS — vraie cassette 3D ================= */
 let scene,camera,renderer,tape,reelL,reelR,reelLB,reelRB,tapeMat,pixelSide=false,targetRY=.35,targetRX=-.08,autoFlip=null,labelTex,labelCtx,labelImg,pixelTexReady=false;
@@ -182,7 +259,7 @@ function resize3D(){let st=$('stage');renderer.setSize(st.clientWidth,st.clientH
 function animate3D(){requestAnimationFrame(animate3D);let t=performance.now()/1000;
  if(autoFlip!==null){tape.rotation.y+=(autoFlip-tape.rotation.y)*.09;if(Math.abs(autoFlip-tape.rotation.y)<.01){tape.rotation.y=autoFlip;autoFlip=null}}
  else tape.rotation.y+=(targetRY-tape.rotation.y)*.06;
- tape.rotation.x+=(targetRX-tape.rotation.x)*.06;tape.position.y=Math.sin(t*1.1)*.09;
+ tape.rotation.x+=(targetRX-tape.rotation.x)*.06;tape.position.y=Math.sin(t*1.1)*.09+audioCapture.level*.09;tape.scale.setScalar(1+audioCapture.level*.035);
  if(playing){let sp=pixelSide?.55:.16;[reelL,reelR,reelLB,reelRB].forEach(r=>r.rotation.z-=sp);let p=elapsed/Math.max(1,tracks[cur].d);tape.userData.spoolL.scale.setScalar(1.15-p*.55);tape.userData.spoolR.scale.setScalar(.6+p*.55)}
  renderer.render(scene,camera)}
 function flipTape(toPixel){
@@ -200,7 +277,7 @@ function flipTape(toPixel){
 const SPOTIFY_API='https://api.spotify.com/v1';
 const SP_CLIENT_KEY='tapelab.spotify.client';
 const SP_SESSION_KEY='tapelab.spotify.session';
-const SP_SCOPE='playlist-read-private playlist-read-collaborative';
+const SP_SCOPE='playlist-read-private playlist-read-collaborative streaming user-read-playback-state user-modify-playback-state';
 let spotifySession=null;
 
 function render(){
@@ -228,8 +305,8 @@ function render(){
  $('statTracks').textContent=tracks.length;
  $('statDur').textContent=fmt(tracks.reduce((sum,item)=>sum+item.d,0));
  $('statEnergy').textContent=Math.round(tracks.reduce((sum,item)=>sum+item.e,0)/tracks.length*100)+'%';
- document.body.classList.toggle('spotify-track',!!track.spotifyUrl);
- if(track.spotifyUrl)openSpotifyPlayer(track,false);
+ document.body.classList.toggle('spotify-track',track.source==='spotify');
+ document.body.classList.toggle('spotify-embed-only',track.source==='spotify'&&!(spotifyWebPlayer&&spotifyDeviceId));
  tick();drawPoster(false);
 }
 function tick(){let track=tracks[cur];$('prog').style.width=(elapsed/track.d*100)+'%';$('tCur').textContent=fmt(elapsed)}
@@ -242,18 +319,33 @@ function startDemoTransport(){
 }
 function playT(i){
  cur=i;elapsed=0;clearInterval(timer);clearInterval(beatTimer);
- if(tracks[cur].spotifyUrl){playing=false;$('btnPlay').textContent='▶';render();openSpotifyPlayer(tracks[cur],true);$('spMsg').textContent='Titre Spotify sélectionné. Lance la lecture dans le lecteur intégré.';return}
- render();startDemoTransport();
+ if(tracks[cur].source==='spotify'){
+  playing=false;$('btnPlay').textContent='▶';render();
+  if(spotifyWebPlayer&&spotifyDeviceId){startSpotifyTrack(tracks[cur]).catch(error=>{$('spMsg').textContent=`Spotify n'a pas démarré : ${error.message}`})}
+  else{openSpotifyPlayer(tracks[cur],true);$('spMsg').textContent='Le lecteur web n’est pas prêt. Tu peux écouter dans Spotify intégré; vérifie l’autorisation Premium pour les contrôles directs.'}
+  return;
+ }
+ $('spotifyPanel').hidden=true;render();startDemoTransport();
 }
 function togglePlay(){
- if(tracks[cur].spotifyUrl){openSpotifyPlayer(tracks[cur]);$('spMsg').textContent='Utilise le bouton Lecture du lecteur Spotify intégré.';return}
+ if(tracks[cur].source==='spotify'){
+  if(spotifyWebPlayer&&spotifyDeviceId){if(playing)spotifyWebPlayer.pause();else startSpotifyTrack(tracks[cur]).catch(error=>{$('spMsg').textContent=`Spotify n'a pas démarré : ${error.message}`});}
+  else{openSpotifyPlayer(tracks[cur],true);$('spMsg').textContent='Connecte Spotify avec l’autorisation de lecture Premium pour piloter la lecture ici.'}
+  return;
+ }
  playing?pauseT():(elapsed?resumeT():playT(cur));
 }
-function resumeT(){if(tracks[cur].spotifyUrl){togglePlay();return}startDemoTransport();render()}
-function pauseT(){playing=false;$('btnPlay').textContent='▶';clearInterval(timer);clearInterval(beatTimer);render()}
-function stopT(){if(tracks[cur].spotifyUrl){$('spMsg').textContent='Arrête la musique avec le lecteur Spotify intégré.';return}pauseT();elapsed=0;tick()}
+function resumeT(){if(tracks[cur].source==='spotify'){togglePlay();return}startDemoTransport();render()}
+function pauseT(){
+ if(tracks[cur].source==='spotify'&&spotifyWebPlayer){spotifyWebPlayer.pause();return}
+ playing=false;$('btnPlay').textContent='▶';clearInterval(timer);clearInterval(beatTimer);render()
+}
+function stopT(){if(tracks[cur].source==='spotify'&&spotifyWebPlayer){spotifyWebPlayer.pause();spotifyWebPlayer.seek(0);return}pauseT();elapsed=0;tick()}
 function nextT(){playT((cur+1)%tracks.length)}function prevT(){playT((cur-1+tracks.length)%tracks.length)}
-function seekT(s){if(tracks[cur].spotifyUrl){$('spMsg').textContent='Avance ou recule depuis le lecteur Spotify intégré.';return}elapsed=Math.max(0,Math.min(tracks[cur].d-1,elapsed+s));tick();ensureAudio();let o=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(s>0?800:500,actx.currentTime);o.frequency.linearRampToValueAtTime(s>0?1700:180,actx.currentTime+.22);g.gain.value=.04;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.25)}
+function seekT(s){
+ if(tracks[cur].source==='spotify'){if(spotifyWebPlayer)spotifyWebPlayer.seek(Math.max(0,elapsed*1000+s*1000));return}
+ elapsed=Math.max(0,Math.min(tracks[cur].d-1,elapsed+s));tick();ensureAudio();let o=actx.createOscillator(),g=actx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(s>0?800:500,actx.currentTime);o.frequency.linearRampToValueAtTime(s>0?1700:180,actx.currentTime+.22);g.gain.value=.04;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.25)
+}
 
 /* OAuth PKCE Spotify : seul le Client ID public de l'utilisateur est demandé. */
 function spotifyRedirect(){return location.origin+location.pathname}
@@ -272,7 +364,7 @@ async function connectSpotify(){
  if(!clientId){$('spMsg').textContent='Colle le Client ID de ton application Spotify Developer.';return}
  if(!window.crypto?.subtle||!window.isSecureContext){$('spMsg').textContent='Spotify exige HTTPS (ou localhost) pour la connexion sécurisée.';return}
  try{localStorage.setItem(SP_CLIENT_KEY,clientId)}catch{}
- if(spotifySession?.access_token){try{await loadSpotifyPlaylists();return}catch{spotifySession=null}}
+ if(spotifySession?.access_token&&spotifySession.scope?.split(' ').includes('streaming')){try{await loadSpotifyPlaylists();await initializeSpotifyPlayback();return}catch{spotifySession=null}}
  const verifier=randomUrlSafe(64),state=randomUrlSafe(18);
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
  const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
@@ -280,14 +372,79 @@ async function connectSpotify(){
  const params=new URLSearchParams({client_id:clientId,response_type:'code',redirect_uri:spotifyRedirect(),code_challenge_method:'S256',code_challenge:challenge,state,scope:SP_SCOPE});
  location.assign(`https://accounts.spotify.com/authorize?${params}`);
 }
-async function spotifyFetch(path,retry=true){
+async function spotifyFetch(path,retry=true,options={}){
  if(!spotifySession?.access_token)throw new Error('Connecte ton compte Spotify avant de continuer.');
  const url=path.startsWith('http')?path:SPOTIFY_API+path;
- let response=await fetch(url,{headers:{Authorization:`Bearer ${spotifySession.access_token}`}});
- if(response.status===401&&retry){await refreshSpotifyToken();return spotifyFetch(path,false)}
- if(!response.ok){const error=new Error(`Spotify API ${response.status}`);error.status=response.status;throw error}
+ const response=await fetch(url,{...options,headers:{Authorization:`Bearer ${spotifySession.access_token}`,...(options.headers||{})}});
+ if(response.status===401&&retry){await refreshSpotifyToken();return spotifyFetch(path,false,options)}
+ if(!response.ok){let detail='';try{detail=(await response.json()).error?.message||''}catch{}const error=new Error(detail||`Spotify API ${response.status}`);error.status=response.status;throw error}
+ if(response.status===204)return null;
  return response.json();
 }
+function updateFromSpotifyState(state){
+ if(!state)return;
+ const current=state.track_window?.current_track;
+ if(current?.id){
+  let index=tracks.findIndex(track=>track.spotifyId===current.id);
+  if(index<0){
+   const artist=current.artists?.map(item=>item.name).filter(Boolean).join(', ')||'Spotify';
+   const estimate=estimateTrack(`${current.name||'Spotify'}|${artist}`);
+   tracks.push({t:current.name||'Titre Spotify',a:artist,d:Math.max(1,Math.round((current.duration_ms||180000)/1000)),bpm:estimate.bpm,e:estimate.e,c:estimate.color,spotifyId:current.id,spotifyUri:current.uri,spotifyUrl:`https://open.spotify.com/track/${current.id}`,source:'spotify'});
+   index=tracks.length-1;
+  }
+  cur=index;
+ }
+ elapsed=Math.max(0,(state.position||0)/1000);
+ playing=!state.paused;
+ $('btnPlay').textContent=playing?'❚❚':'▶';
+ const track=tracks[cur];
+ $('npTitle').textContent=track.t;
+ $('npArtist').textContent=`${track.a} • BPM estimé ${track.bpm} • Énergie estimée ${Math.round(track.e*100)}%`;
+ $('tTot').textContent=fmt(Math.max(1,Math.round((state.duration||track.d*1000)/1000)));
+ document.body.classList.add('spotify-track');document.body.classList.remove('spotify-embed-only');
+ document.querySelectorAll('#ribbon .chip').forEach((chip,i)=>chip.classList.toggle('on',i===cur));
+ tick();
+}
+async function startSpotifyTrack(track){
+ if(!spotifyWebPlayer||!spotifyDeviceId)throw new Error('Le lecteur TAPELAB n’est pas encore prêt.');
+ await spotifyWebPlayer.activateElement?.();
+ const uri=track.spotifyUri||`spotify:track:${track.spotifyId}`;
+ await spotifyFetch(`/me/player/play?device_id=${encodeURIComponent(spotifyDeviceId)}`,true,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({uris:[uri]})});
+ $('spotifyPanel').hidden=true;$('spotifyFrame').src='about:blank';
+ $('spMsg').textContent='Lecture Spotify en direct dans TAPELAB.';
+}
+async function initializeSpotifyPlayback(){
+ if(spotifyWebPlayer||!spotifySession?.access_token)return;
+ if(!spotifySession.scope?.split(' ').includes('streaming')){$('spMsg').textContent='Reconnecte Spotify et accepte l’autorisation « streaming » pour lire ici.';return}
+ if(!window.Spotify?.Player){$('spMsg').textContent='Chargement du lecteur Spotify…';return}
+ const player=new window.Spotify.Player({
+  name:"TAPELAB'90 — lecteur web",
+  volume:.8,
+  getOAuthToken:async callback=>{
+   try{if(spotifySession?.expires_at&&spotifySession.expires_at<Date.now()+90000)await refreshSpotifyToken();callback(spotifySession.access_token)}
+   catch(error){$('spMsg').textContent=`Session Spotify expirée : ${error.message}`}
+  }
+ });
+ spotifyWebPlayer=player;
+ player.addListener('ready',async({device_id})=>{
+  spotifyDeviceId=device_id;
+  $('spotifyPanel').hidden=true;$('spotifyFrame').src='about:blank';
+  document.body.classList.remove('spotify-embed-only');
+  $('spMsg').textContent='Lecteur TAPELAB prêt. Choisis un morceau et appuie sur ▶.';
+  render();
+  clearInterval(spotifySyncTimer);spotifySyncTimer=setInterval(async()=>{try{const state=await player.getCurrentState();if(state)updateFromSpotifyState(state)}catch{}},750);
+  try{await spotifyFetch('/me/player',true,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_ids:[device_id],play:false})})}catch(error){console.info('Le transfert initial Spotify sera fait au lancement du morceau:',error.message)}
+ });
+ player.addListener('not_ready',()=>{spotifyDeviceId=null;document.body.classList.add('spotify-embed-only');$('spMsg').textContent='Lecteur Spotify déconnecté. Vérifie ta connexion puis reconnecte Spotify.'});
+ player.addListener('player_state_changed',updateFromSpotifyState);
+ player.addListener('initialization_error',({message})=>{$('spMsg').textContent=`Lecteur Spotify indisponible : ${message}`});
+ player.addListener('authentication_error',({message})=>{$('spMsg').textContent=`Autorisation Spotify expirée : ${message}. Reconnecte-toi.`});
+ player.addListener('account_error',({message})=>{$('spMsg').textContent=`La lecture web Spotify exige Premium : ${message}.`});
+ player.addListener('playback_error',({message})=>{$('spMsg').textContent=`Spotify n’a pas pu lire ce titre : ${message}`});
+ const connected=await player.connect();
+ if(!connected){spotifyWebPlayer=null;$('spMsg').textContent='Impossible de connecter le lecteur Spotify. Vérifie Premium et les autorisations.'}
+}
+window.addEventListener('tapelab-spotify-sdk-ready',()=>{spotifySdkReady=true;if(spotifySession?.access_token)initializeSpotifyPlayback()});
 async function refreshSpotifyToken(){
  if(!spotifySession?.refresh_token)throw new Error('Session Spotify expirée. Reconnecte ton compte.');
  const data=await spotifyTokenRequest({grant_type:'refresh_token',refresh_token:spotifySession.refresh_token,client_id:$('spotifyClientId').value.trim()});
@@ -306,6 +463,7 @@ async function finishSpotifyCallback(){
   const data=await spotifyTokenRequest({grant_type:'authorization_code',code,redirect_uri:spotifyRedirect(),client_id:$('spotifyClientId').value.trim(),code_verifier:verifier});
   spotifySessionWrite({...data,expires_at:Date.now()+(data.expires_in||3600)*1000});
   await loadSpotifyPlaylists();
+  await initializeSpotifyPlayback();
  }catch(e){$('spMsg').textContent=`Spotify : ${e.message}. Vérifie le Client ID et l'URL de redirection.`}
 }
 async function loadSpotifyPlaylists(){
@@ -340,12 +498,13 @@ async function importSpotifyPlaylist(){
    const id=spotifyTrackId(track),artists=(track.artists||[]).map(artist=>artist.name).filter(Boolean).join(', ')||'Artiste inconnu';
    const title=track.name||'Titre sans nom',d=Math.max(1,Math.round((track.duration_ms||180000)/1000)),estimated=estimateTrack(`${title}|${artists}`);
    const spotifyUrl=track.external_urls?.spotify||(id?`https://open.spotify.com/track/${id}`:null);
-   return{t:title,a:artists,d,bpm:estimated.bpm,e:estimated.e,c:estimated.color,spotifyUrl,source:'spotify',spotifyId:id};
+   return{t:title,a:artists,d,bpm:estimated.bpm,e:estimated.e,c:estimated.color,spotifyUrl,source:'spotify',spotifyId:id,spotifyUri:track.uri||`spotify:track:${id}`};
   }).filter(track=>track.spotifyId);
   if(!imported.length)throw new Error('Cette playlist ne contient aucun titre importable.');
   tracks=imported;fitSet.clear();cur=0;elapsed=0;playing=false;clearInterval(timer);clearInterval(beatTimer);
-  $('labelIn').value=option?.dataset.name||'Playlist Spotify';redrawLabel($('labelIn').value);drawCurve();render();playT(0);
-  $('spMsg').textContent=`${imported.length} titre(s) importé(s). Choisis un titre, puis lance-le dans le lecteur Spotify intégré.`;
+  $('labelIn').value=option?.dataset.name||'Playlist Spotify';redrawLabel($('labelIn').value);drawCurve();render();
+  if(!spotifyWebPlayer||!spotifyDeviceId)openSpotifyPlayer(tracks[0],true);
+  $('spMsg').textContent=spotifyWebPlayer&&spotifyDeviceId?`${imported.length} titre(s) importé(s). Appuie sur ▶ pour écouter directement dans TAPELAB.`:`${imported.length} titre(s) importé(s). Utilise le lecteur Spotify affiché; Premium active les commandes directes.`;
  }catch(e){$('spMsg').textContent=`Import impossible : ${e.message}. Vérifie que cette playlist est accessible à ton compte.`}
  finally{$('spotifyImport').disabled=false}
 }
@@ -370,6 +529,7 @@ async function bootSpotify(){
  spotifySession=spotifySessionRead();
  await finishSpotifyCallback();
  if(spotifySession?.access_token&&!$('spotifyPlaylists').options.length)await loadSpotifyPlaylists();
+ if(spotifySession?.access_token){if(spotifySession.scope?.split(' ').includes('streaming'))await initializeSpotifyPlayback();else $('spMsg').textContent='Reconnecte Spotify pour autoriser la lecture directe dans TAPELAB.';}
 }
 
 /* ================= MoodCurve fusionné ================= */
@@ -386,9 +546,43 @@ function setMins(v){$('mins').value=v;$('minsLab').textContent=v+' min';timefit(
 function timefit(){let target=+$('mins').value*60,dp=Array(target+1).fill(null);dp[0]=[];tracks.forEach((x,idx)=>{for(let s=target-x.d;s>=0;s--)if(dp[s]&&!dp[s+x.d])dp[s+x.d]=[...dp[s],idx]});let best=target;while(best>0&&!dp[best])best--;let sel=dp[best]||[];fitSet=new Set(sel);let chosen=sel.map(i=>tracks[i]);tracks=[...chosen,...tracks.filter(x=>!chosen.includes(x))];fitSet=new Set(chosen.map((_,i)=>i));cur=0;elapsed=0;$('fitMsg').innerHTML=`✓ <b>${fmt(best)}</b> sur ${fmt(target)} — écart ${target-best} sec, ${sel.length} titres entiers en tête de cassette`;render()}
 
 /* ================= Poster fusionné ================= */
-function drawPoster(show){let c=$('posterCanvas'),g=c.getContext('2d');let avg=tracks.reduce((s,x)=>s+x.e,0)/tracks.length;g.fillStyle='#11100e';g.fillRect(0,0,900,1350);tracks.slice(0,6).forEach((x,i)=>{g.fillStyle=x.c;g.fillRect(60+i*130,58,110,26)});let cxp=450,cyp=510,R=175+avg*120,pts=avg>.6?18:72;g.fillStyle=tracks[0].c;g.beginPath();for(let i=0;i<=pts;i++){let a=i/pts*Math.PI*2,rr=R*(avg>.6?.72+.48*Math.abs(Math.sin(i*2.7)):1+.08*Math.sin(i*3)),x=cxp+Math.cos(a)*rr,y=cyp+Math.sin(a)*rr;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.fill();g.fillStyle='#f4ead8';g.font='900 56px sans-serif';g.fillText('SYNESTHÉSIE',60,870);g.font='26px monospace';g.fillText(($('labelIn').value||'MIXTAPE').toUpperCase(),60,920);g.font='21px monospace';let y=985;tracks.slice(0,9).forEach((x,i)=>{g.fillText(String(i+1).padStart(2,'0')+'  '+x.t+' — '+x.a,60,y);y+=34});g.fillText('Durée '+fmt(tracks.reduce((s,x)=>s+x.d,0))+' • '+new Date().toLocaleDateString('fr-FR')+' • Énergie '+Math.round(avg*100)+'%',60,1295);if(show!==false)$('posterSheet').src=c.toDataURL('image/png')}
+function drawPoster(show){
+ const canvas=$('posterCanvas'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+ const primary=tracks[0]?.c||'#ff5147',accent=tracks[Math.min(2,tracks.length-1)]?.c||'#57b7ff';
+ const bg=ctx.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#151a25');bg.addColorStop(.55,'#0a0d14');bg.addColorStop(1,'#05070b');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ const halo=ctx.createRadialGradient(460,440,20,460,440,510);halo.addColorStop(0,primary+'66');halo.addColorStop(.45,accent+'24');halo.addColorStop(1,'transparent');ctx.fillStyle=halo;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='#ffffff12';ctx.lineWidth=1;for(let x=44;x<W;x+=34){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+ ctx.fillStyle='#d9e7f5';ctx.font='700 20px system-ui,sans-serif';ctx.letterSpacing='5px';ctx.fillText("TAPELAB'90  /  SONIC EDITION",62,76);
+ ctx.fillStyle='#ffffff66';ctx.font='14px system-ui,sans-serif';ctx.letterSpacing='2px';ctx.fillText('MIXTAPE GÉNÉRATIVE  •  '+new Date().toLocaleDateString('fr-FR'),62,108);
+ ctx.fillStyle=primary;ctx.fillRect(62,136,100,6);ctx.fillStyle=accent;ctx.fillRect(170,136,48,6);
+ const name=($('labelIn').value||'MA MIXTAPE').trim().toUpperCase();
+ ctx.fillStyle='#f7f5f0';ctx.font='800 61px system-ui,sans-serif';ctx.letterSpacing='-2px';
+ const words=name.split(/\s+/);let titleLines=['',''];for(const word of words){const n=(titleLines[0]+' '+word).trim();if(ctx.measureText(n).width<760)titleLines[0]=n;else titleLines[1]=(titleLines[1]+' '+word).trim()}
+ ctx.fillText(titleLines[0]||'MA MIXTAPE',62,238,770);if(titleLines[1])ctx.fillText(titleLines[1],62,304,770);
+ ctx.fillStyle='#ffffff88';ctx.font='16px system-ui,sans-serif';ctx.letterSpacing='1px';ctx.fillText(`${tracks.length} TITRES   /   ${fmt(tracks.reduce((sum,track)=>sum+track.d,0))}   /   ÉNERGIE MOY. ${Math.round(tracks.reduce((sum,track)=>sum+track.e,0)/tracks.length*100)}%`,64,340);
+ // Abstract cassette reel made from the playlist's palette.
+ const cx=450,cy=540;ctx.save();ctx.translate(cx,cy);ctx.rotate(-.12);
+ ctx.shadowColor=primary;ctx.shadowBlur=55;ctx.fillStyle='#11161d';ctx.strokeStyle='#ffffff55';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(-285,-132,570,264,28);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+ ctx.fillStyle='#f4efdf';ctx.fillRect(-245,-105,490,36);ctx.fillStyle='#17202a';ctx.font='700 17px monospace';ctx.letterSpacing='2px';ctx.fillText(name.slice(0,32),-222,-81,440);
+ ctx.fillStyle='#05080c';ctx.fillRect(-240,-44,480,115);
+ for(let i=0;i<2;i++){const x=i?112:-112;ctx.beginPath();ctx.fillStyle='#1b222b';ctx.strokeStyle=tracks[i]?.c||primary;ctx.lineWidth=8;ctx.arc(x,13,49,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.fillStyle='#b9c8d9';ctx.arc(x,13,12,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle=accent;ctx.fillRect(-150,88,300,17);ctx.fillStyle='#0b0d11';ctx.fillRect(-112,91,224,11);ctx.restore();
+ // Equalizer-inspired artwork, seeded by each track title so the cover is repeatable.
+ const seed=(text)=>{let h=2166136261;for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+ ctx.save();ctx.beginPath();ctx.roundRect(62,738,776,172,18);ctx.fillStyle='#ffffff0a';ctx.fill();
+ const h=seed(tracks.map(track=>track.t).join('|'));let x=82;
+ for(let i=0;i<72;i++){const v=((Math.imul(h+i*97,1664525)>>>8)%100)/100;const height=18+v*112;ctx.fillStyle=tracks[i%tracks.length].c;ctx.globalAlpha=.45+v*.5;ctx.fillRect(x,824-height/2,7,height);x+=10.2}
+ ctx.restore();ctx.globalAlpha=1;
+ ctx.fillStyle='#ffffffbb';ctx.font='700 14px system-ui,sans-serif';ctx.letterSpacing='3px';ctx.fillText('FACE A  /  TRACKLIST',62,964);
+ const rows=tracks.slice(0,7);rows.forEach((track,i)=>{const y=1006+i*42;ctx.fillStyle=track.c;ctx.beginPath();ctx.arc(72,y-5,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffffffee';ctx.font='600 17px system-ui,sans-serif';ctx.letterSpacing='0px';ctx.fillText(String(i+1).padStart(2,'0'),94,y);ctx.fillStyle='#f4f4f2';ctx.fillText(track.t,138,y,420);ctx.fillStyle='#ffffff77';ctx.font='14px system-ui,sans-serif';ctx.fillText(track.a,580,y,185);ctx.textAlign='right';ctx.fillText(fmt(track.d),835,y);ctx.textAlign='left';ctx.strokeStyle='#ffffff18';ctx.beginPath();ctx.moveTo(62,y+14);ctx.lineTo(838,y+14);ctx.stroke()});
+ ctx.fillStyle='#ffffff77';ctx.font='13px system-ui,sans-serif';ctx.letterSpacing='2px';ctx.fillText('TAPELAB  •  SOUND INTO SHAPE',62,1300);
+ ctx.fillStyle=primary;ctx.textAlign='right';ctx.font='700 16px system-ui,sans-serif';ctx.fillText('SIDE A  /  90 MIN',838,1300);ctx.textAlign='left';
+ if(show!==false)$('posterSheet').src=canvas.toDataURL('image/png');
+}
 function downloadPoster(){drawPoster(true);let a=document.createElement('a');a.download='tapelab-poster.png';a.href=$('posterCanvas').toDataURL('image/png');a.click()}
 
-try{init3D()}catch(error){console.warn('Cassette 3D indisponible :',error);$('fallback').style.display='grid'}drawCurve();render();bootSpotify();
+try{init3D()}catch(error){console.warn('Cassette 3D indisponible :',error);$('fallback').style.display='grid'}drawCurve();render();
+bootSpotify();
 setTimeout(()=>{if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>redrawLabel())},300);
 </script></body></html>
