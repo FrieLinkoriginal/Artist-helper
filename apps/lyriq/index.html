@@ -765,7 +765,7 @@ kbd{font-family:inherit}
 
     <section data-pane="auto">
       <h3>Paroles automatiques</h3>
-      <p class="hint">Connecte ton compte Spotify : Lyriq détecte <b>tout seul la chanson en cours</b> et récupère ses <b>paroles synchronisées</b> sur LRCLIB (base libre de fichiers .lrc). Zéro à taper.</p>
+      <p class="hint">Le Client ID Spotify public est déjà intégré à Lyriq : personne n'a à coller de token. Chaque personne doit seulement autoriser son propre compte une fois. Lyriq détecte ensuite <b>la chanson en cours</b> et récupère ses <b>paroles synchronisées</b> sur LRCLIB.</p>
 
       <div class="auto-card">
         <div class="spot-head">
@@ -777,7 +777,7 @@ kbd{font-family:inherit}
             <p class="hint" style="margin-top:8px">Le Client ID Spotify est déjà configuré. Il faut simplement autoriser cette adresse de retour dans les réglages de l'application Spotify :</p>
             <ol class="steps">
               <li>Ouvre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> et sélectionne l'application liée à ce Client ID.</li>
-              <li>Dans <b>Redirect URIs</b>, ajoute l'adresse exacte ci-dessous. Fais de même avec l'adresse affichée dans TAPELAB'90.</li>
+              <li>Dans <b>Redirect URIs</b>, ajoute l'adresse exacte ci-dessous pour Lyriq.</li>
               <li>Enregistre, puis clique sur <b>Connecter Spotify</b>. Tu devras autoriser l'accès à ton compte une fois.</li>
             </ol>
             <input type="hidden" id="spotClientIn" value="f9d597a7455345bea4396d3fc5ff4398">
@@ -2482,7 +2482,7 @@ function connectUI(connected){
   const miss = $('#spotClientMissing');
   if (!dot) return;
   dot.className = 'spot-dot' + (connected ? ' on' : SP.token ? ' wait' : '');
-  st.textContent = connected || SP.token ? 'Spotify connecté' : (SP.clientId ? 'Spotify prêt à connecter' : 'Spotify non connecté');
+  st.textContent = connected || SP.token ? 'Spotify connecté' : 'Client ID intégré — autorisation du compte requise';
   btn.textContent = SP.token ? 'Reconnecter' : 'Connecter Spotify';
   lo.hidden = !SP.token;
   rf.hidden = !SP.token;
