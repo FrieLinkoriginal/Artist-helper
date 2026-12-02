@@ -135,6 +135,7 @@ label.check input{accent-color:var(--acc)}
 .card h3{margin:0 0 9px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
 @media (max-width:1240px){main{grid-template-columns:236px minmax(0,1fr)}.col.right{display:none}}
 </style>
+<script src="../video-export.js"></script>
 </head>
 <body>
 
@@ -408,7 +409,7 @@ label.check input{accent-color:var(--acc)}
           <input type="range" id="rngColors" min="8" max="255" step="1" value="128">
         </div>
         <button id="btnGif" class="primary" style="width:100%">⬇ Exporter en GIF</button>
-        <button id="btnWebm" style="width:100%;margin-top:6px">⬇ Exporter en WebM</button>
+        <button id="btnWebm" style="width:100%;margin-top:6px">⬇ Encoder le rendu en WebM</button>
         <button id="btnZip" style="width:100%;margin-top:6px">⬇ Séquence PNG (ZIP)</button>
         <div class="meter"><i id="meter"></i></div>
         <p class="hint" id="exportInfo" style="margin-top:6px">Encodeur GIF intégré : palette adaptative + transparence.</p>
@@ -3570,7 +3571,7 @@ async function exportGif() {
 
 async function exportWebm() {
   if (app.busy) return;
-  if (typeof MediaRecorder === 'undefined') { toast('MediaRecorder indisponible sur ce navigateur'); return; }
+  if (!window.ArtVideoExport) { toast('Export vidéo indisponible sur ce navigateur'); return; }
   const fps = parseInt($('selExpFps').value, 10) || 12;
   const backup = backupScene();
   const frames = framesForExport(fps);
@@ -3580,16 +3581,16 @@ async function exportWebm() {
   if ($('selBg').value === 'none') toast('WebM sans transparence : fond uni utilisé');
   const out = makeExportCanvas(dim);
   const target = out.getContext('2d');
-  showOverlay('Export WebM', 'Capture en temps réel…');
+  showOverlay('Export WebM', 'Encodage du rendu en WebM…');
   await nextFrame();
   try {
-    const stream = out.captureStream(fps);
+    const stream = ArtVideoExport.canvasStream(out,fps);
     const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
     let mime = 'video/webm';
     for (let i = 0; i < candidates.length; i++) {
-      if (MediaRecorder.isTypeSupported(candidates[i])) { mime = candidates[i]; break; }
+      if (ArtVideoExport.isTypeSupported(candidates[i])) { mime = candidates[i]; break; }
     }
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12000000 });
+    const recorder = ArtVideoExport.createRecorder(stream, { mimeType: mime, videoBitsPerSecond: 24000000 });
     const blobs = [];
     recorder.ondataavailable = function (event) { if (event.data && event.data.size) blobs.push(event.data); };
     const finished = new Promise(function (resolve) { recorder.onstop = resolve; });

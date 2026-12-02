@@ -178,6 +178,7 @@ window.addEventListener('DOMContentLoaded',function(){
     z-index:80;font-size:15px;color:#333;letter-spacing:.5px}
   #drop2.on{display:grid}
 </style>
+<script src="../video-export.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -1927,18 +1928,18 @@ async function saveGif(){
 }
 async function saveVideo(){
   const video=MEDIA.video, canvas=$('imgCanvas');
-  if(!video||!canvas.captureStream||!window.MediaRecorder){ toast('Export vidéo WebM indisponible dans ce navigateur'); return }
+  if(!video||!window.ArtVideoExport){ toast('Export vidéo WebM indisponible dans ce navigateur'); return }
   if(MEDIA.recorder){ MEDIA.recorder.stop(); return }
   const maxSec=Number($('mediaMax').value)||0;
   const limit=Math.min(MEDIA.duration||Infinity,maxSec>0?maxSec:Infinity);
   const oldLoop=video.loop, oldTime=video.currentTime, wasPaused=video.paused, wasPreview=P.preview;
   clearInterval(MEDIA.timer); MEDIA.timer=0; P.preview=true;
   video.pause(); video.loop=false; video.currentTime=0; render();
-  const stream=canvas.captureStream(24), chunks=[];
+  const stream=ArtVideoExport.canvasStream(canvas,24), chunks=[];
   const candidates=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'];
-  const mime=typeof MediaRecorder.isTypeSupported==='function'?candidates.find(x=>MediaRecorder.isTypeSupported(x)):'';
+  const mime=ArtVideoExport.isTypeSupported(candidates[0])?candidates[0]:ArtVideoExport.isTypeSupported(candidates[1])?candidates[1]:'';
   let recorder;
-  try{ recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{}); }
+  try{ recorder=ArtVideoExport.createRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:16e6}:{videoBitsPerSecond:16e6}); }
   catch(e){
     stream.getTracks().forEach(t=>t.stop()); video.loop=oldLoop; video.currentTime=oldTime; P.preview=wasPreview;
     if(!wasPaused)video.play().catch(()=>{});

@@ -109,6 +109,7 @@ window.addEventListener('DOMContentLoaded',function(){
   .mini{font-family:var(--mono);font-size:10px;color:var(--dim)}
   .sep{height:1px;background:var(--line);margin:8px 0}
 </style>
+<script src="../video-export.js"></script>
 </head>
 <body>
 
@@ -268,7 +269,7 @@ window.addEventListener('DOMContentLoaded',function(){
       <h3>Sortie</h3>
       <div class="row"><label>Échelle</label><input id="scale" type="range" min="1" max="4" value="2" class="grow"><span class="val" id="scalev">×2</span></div>
       <div class="hint" id="outinfo">—</div>
-      <div class="hint">Le TXT et le HTML exportent la grille exacte (pas une image). « Vidéo » enregistre le rendu animé en WebM.</div>
+      <div class="hint">TXT/HTML gardent la grille exacte. « Vidéo » encode directement le rendu canvas en WebM VP9/VP8 haute qualité — aucune capture du bureau ou de l’écran.</div>
     </section>
   </aside>
 </main>
@@ -1289,8 +1290,8 @@ async function record(){
   if(rec){ rec.stop(); return }
   if(!src)return toast('Charge une source d’abord');
   const out=$('out'), btn=$('exVid');
-  if(!window.MediaRecorder||!out.captureStream)return toast('Enregistrement vidéo non supporté ici');
-  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  if(!window.ArtVideoExport)return toast('Export vidéo indisponible ici');
+  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>ArtVideoExport.isTypeSupported(t))||'';
   const source=vid&&src===vid?vid:null, previousLoop=source?source.loop:null, previousRate=source?source.playbackRate:1;
   if(source){
     source.loop=false;
@@ -1308,9 +1309,9 @@ async function record(){
   }
   const maxSeconds=Math.max(0,Number($('exportDurationSec').value)||0);
   recording=true;
-  const stream=out.captureStream(Math.max(8,P.fps));
+  const stream=ArtVideoExport.canvasStream(out,Math.max(8,P.fps));
   const chunks=[];
-  const r=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:1.2e7}:{videoBitsPerSecond:1.2e7});
+  const r=ArtVideoExport.createRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:1.2e7}:{videoBitsPerSecond:1.2e7});
   rec=r; recCancel=false;
   const stopRecording=()=>{if(rec===r&&r.state!=='inactive')r.stop()};
   r.ondataavailable=e=>{ if(e.data.size)chunks.push(e.data) };
@@ -1334,7 +1335,7 @@ async function record(){
   btn.classList.add('on'); $('reclabel').textContent='Stop';
   $('recdot').classList.add('live');
   if(source&&source.paused)source.play().catch(()=>{});
-  toast('Enregistrement en cours…');
+  toast('Encodage du rendu en WebM…');
 }
 
 /* ---------------- rapport d'erreur visible ---------------- */

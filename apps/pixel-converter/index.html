@@ -168,6 +168,7 @@ body.gold{background:#2a1c05}
   .ic{display:none}
 }
 </style>
+<script src="../video-export.js"></script>
 </head>
 <body>
 <div id="desk">
@@ -215,7 +216,7 @@ body.gold{background:#2a1c05}
       </div>
       <div class="actions">
         <button class="btn" id="abBtn" title="Maintenir pour voir l’original (ou touche A)">Avant / Après</button>
-        <button class="btn" id="rec" style="display:none">● Enregistrer</button>
+        <button class="btn" id="rec" style="display:none">● Exporter la vidéo</button>
         <button class="btn dl" id="dl">Télécharger</button>
       </div>
     </div>
@@ -1808,16 +1809,16 @@ async function loadGif(f){
 /* ---------------- enregistrement ---------------- */
 async function record(){
   if(rec){ rec.stop(); return }
-  const v=vid, out=$('out'), btn=$('rec'), label='● Enregistrer';
+  const v=vid, out=$('out'), btn=$('rec'), label='● Exporter la vidéo';
   if(!v)return;
-  if(!window.MediaRecorder||!out.captureStream){ alertBox('Enregistrement','Ton navigateur ne gère pas l’enregistrement vidéo. Essaye Chrome, Edge ou Firefox.'); return }
-  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  if(!window.ArtVideoExport){ alertBox('Export vidéo','Le moteur d’export est indisponible dans ce navigateur.'); return }
+  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>ArtVideoExport.isTypeSupported(t))||'';
   const was={loop:v.loop,rate:v.playbackRate};
   v.pause(); v.loop=false; v.playbackRate=1;
   if(v.currentTime>0)await new Promise(r=>{ v.addEventListener('seeked',r,{once:true}); v.currentTime=0 });
   recording=true; recScale=clamp(+S.scale,1,3);
   render();
-  const stream=out.captureStream(30);
+  const stream=ArtVideoExport.canvasStream(out,30);
   if($('vaud').checked&&v.tagName==='VIDEO'){
     try{
       const g=await audioGraph();
@@ -1828,7 +1829,7 @@ async function record(){
     }catch(e){}
   }
   const chunks=[];
-  const r=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8e6}:{videoBitsPerSecond:8e6});
+  const r=ArtVideoExport.createRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:16e6}:{videoBitsPerSecond:16e6});
   rec=r; recCancel=false;
   r.ondataavailable=e=>{ if(e.data.size)chunks.push(e.data) };
   r.onstop=()=>{

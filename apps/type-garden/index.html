@@ -205,6 +205,7 @@
     #hint{bottom:150px}
   }
 </style>
+<script src="../video-export.js"></script>
 </head>
 <body>
 
@@ -1497,9 +1498,9 @@ function exportPng(alpha){
 
 async function exportWebm(){
   if (app.rec) return;
-  if (typeof MediaRecorder === 'undefined'){ toast('MediaRecorder indisponible'); return; }
+  if (!window.ArtVideoExport){ toast('Export vidéo indisponible'); return; }
   const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']
-    .find(m => MediaRecorder.isTypeSupported(m));
+    .find(m => ArtVideoExport.isTypeSupported(m));
   if (!mime){ toast('WebM non supporté ici'); return; }
 
   const txt = liveText() || 'in bloom';
@@ -1508,8 +1509,8 @@ async function exportWebm(){
   drawer.classList.remove('on');
   btnDrawer.classList.remove('on');
 
-  const stream = cv.captureStream(60);
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 24e6 });
+  const stream = ArtVideoExport.canvasStream(cv,60);
+  const rec = ArtVideoExport.createRecorder(stream, { mimeType: mime, videoBitsPerSecond: 24e6, preserveAlpha:true });
   const chunks = [];
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise(r => rec.onstop = r);
@@ -1541,7 +1542,7 @@ async function exportWebm(){
   app.transparent = false;
   app.rec = false;
   document.getElementById('rec').classList.remove('on');
-  download(new Blob(chunks, { type: mime }), 'type-garden-alpha.webm');
+  download(new Blob(chunks, { type: rec.mimeType||mime }), 'type-garden-alpha.webm');
   toast('Vidéo à fond transparent exportée');
 }
 

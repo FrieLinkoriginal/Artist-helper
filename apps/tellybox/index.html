@@ -185,6 +185,7 @@
     .brand span{display:none}
   }
 </style>
+<script src="../video-export.js"></script>
 </head>
 <body>
 <div id="app">
@@ -195,7 +196,7 @@
       <button class="btn" id="btnDemo">Démo</button>
       <span class="sep"></span>
       <button class="btn" id="btnPng">PNG</button>
-      <button class="btn primary" id="btnWebm">Exporter la vidéo</button>
+      <button class="btn primary" id="btnWebm">Encoder le rendu en vidéo</button>
     </div>
   </header>
 
@@ -1215,11 +1216,11 @@ $('#btnPng').addEventListener('click', ()=>{
 let rec = null, recTick=0, recState=null;
 $('#btnWebm').addEventListener('click', ()=>{
   if(rec){ rec.stop(); return; }
-  if(!canvas.captureStream||!window.MediaRecorder){ toast('Enregistrement vidéo non supporté par ce navigateur'); return; }
+  if(!window.ArtVideoExport){ toast('Export vidéo non supporté par ce navigateur'); return; }
   const mimes = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
-  const mime = mimes.find(m=>typeof MediaRecorder.isTypeSupported!=='function'||MediaRecorder.isTypeSupported(m));
-  const stream = canvas.captureStream(30), chunks=[];
-  try{ rec = new MediaRecorder(stream, mime?{mimeType:mime,videoBitsPerSecond:12_000_000}:{}); }
+  const mime = mimes.find(m=>ArtVideoExport.isTypeSupported(m));
+  const stream = ArtVideoExport.canvasStream(canvas,30), chunks=[];
+  try{ rec = ArtVideoExport.createRecorder(stream, mime?{mimeType:mime,videoBitsPerSecond:20_000_000}:{videoBitsPerSecond:20_000_000}); }
   catch(e){ stream.getTracks().forEach(t=>t.stop()); toast('Création vidéo impossible'); return; }
   const video=S.kind==='video'?S.video:null;
   recState={time:APP.time,playing:APP.playing,video:video,videoTime:video?video.currentTime:0,videoLoop:video?video.loop:false,onended:video?video.onended:null};
@@ -1236,7 +1237,7 @@ $('#btnWebm').addEventListener('click', ()=>{
       if(recState.playing)v.play().catch(()=>{});else v.pause();
     }else APP.time=recState.time;
     APP.playing=recState.playing;
-    $('#rec').classList.remove('on');$('#btnWebm').textContent='Exporter la vidéo';
+    $('#rec').classList.remove('on');$('#btnWebm').textContent='Encoder le rendu en vidéo';
     rec=null;recState=null;toast(chunks.length?'Vidéo exportée':'Export vidéo vide');
   };
   const hasPath=P.camEnabled&&P.camKeys.length>0;

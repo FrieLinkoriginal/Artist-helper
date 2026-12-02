@@ -147,6 +147,7 @@
     aside{width:100%;border-left:0;border-top:1px solid var(--line)}
   }
 </style>
+<script src="../video-export.js"></script>
 </head>
 <body>
 <div class="app">
@@ -182,7 +183,7 @@
         <div class="btns">
           <button class="btn primary" id="expWebm">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 9l5 3-5 3z"/></svg>
-            Exporter la vidéo (WebM)
+            Exporter le rendu en vidéo (WebM VP9/VP8)
           </button>
           <div class="row2">
             <button class="btn ghost" id="expPng">
@@ -576,7 +577,7 @@ $('#expPng').onclick = () => {
 };
 $('#expWebm').onclick = () => {
   if (recorder) return;
-  if(!shell.canvas||!shell.current||!window.MediaRecorder||!shell.canvas.captureStream){alert('Enregistrement vidéo non supporté.');return}
+  if(!shell.canvas||!shell.current||!window.ArtVideoExport){alert('Export vidéo non supporté.');return}
   const genId=shell.current.id,dur=shell.current.exportSeconds||6;
   const dim=exportDimensions(shell.canvas);
   shell.exportCanvas=document.createElement('canvas');
@@ -584,18 +585,18 @@ $('#expWebm').onclick = () => {
   shell.exportCtx=shell.exportCanvas.getContext('2d');
   shell.exportCtx.imageSmoothingEnabled=true;shell.exportCtx.imageSmoothingQuality='high';
   shell.exportCtx.drawImage(shell.canvas,0,0,dim.width,dim.height);
-  const stream=shell.exportCanvas.captureStream(30);
+  const stream=ArtVideoExport.canvasStream(shell.exportCanvas,30);
   const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']
-    .find(m=>typeof MediaRecorder.isTypeSupported!=='function'||MediaRecorder.isTypeSupported(m));
+    .find(m=>ArtVideoExport.isTypeSupported(m));
   const chunks=[];shell.recTrack=stream.getVideoTracks()[0]||null;
-  try{recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:+$('#exportQuality').value*1_000_000}:{})}
+  try{recorder=ArtVideoExport.createRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:+$('#exportQuality').value*1_000_000}:{})}
   catch(e){stream.getTracks().forEach(t=>t.stop());shell.recTrack=null;shell.exportCanvas=null;shell.exportCtx=null;alert('Création de la vidéo impossible.');return}
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   recorder.onstop=()=>{
     saveBlob(new Blob(chunks,{type:recorder.mimeType||'video/webm'}),`paper-free-${genId}-${dim.width}x${dim.height}.webm`);
     $('#rec').classList.remove('on');shell.recTrack=null;shell.exportCanvas=null;shell.exportCtx=null;recorder=null;
   };
-  $('#rec').classList.add('on');$('#recTxt').textContent=`Enregistrement ${dur.toFixed(1)} s · ${dim.width}×${dim.height}`;
+  $('#rec').classList.add('on');$('#recTxt').textContent=`Encodage WebM ${dur.toFixed(1)} s · ${dim.width}×${dim.height}`;
   recorder.start();
   setTimeout(()=>{if(recorder)recorder.stop()},dur*1000);
 };
